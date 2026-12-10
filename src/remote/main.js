@@ -6,6 +6,7 @@ import { drawTile } from './tiles.js';
 
 const app = document.getElementById('app');
 const KEY = 'rubens-remote-code';
+let lastKey = '';
 let link = null, code = '', S = null, now = {}, info = {}, relay = 'connecting', hostGone = false, tab = 'play', upload = null, tracker = null;
 try { code = localStorage.getItem(KEY) || ''; } catch (e) {}
 const qCode = new URLSearchParams(location.search).get('code'); if (/^\d{6}$/.test(qCode || '')) code = qCode;
@@ -48,7 +49,13 @@ function connect(c) {
   render();
 }
 function onMessage(m) {
-  if (m.t === 'state') { const first = !S; S = Object.assign({}, DEFAULTS, m.s); now = m.now || {}; info = { tier: m.tier, fps: m.fps }; hostGone = false; if (first || !dragging) render(); }
+  if (m.t === 'state') {
+    const first = !S, key = JSON.stringify([m.s, m.now, m.tier]), same = key === lastKey; lastKey = key;
+    S = Object.assign({}, DEFAULTS, m.s); now = m.now || {}; info = { tier: m.tier, fps: m.fps, hand: m.hand }; hostGone = false;
+    // the TV sends the theremin's status every second: then only that line changes, so an open menu stays open
+    if (same && !first) { const el = document.getElementById('hand-status'); if (el) el.replaceWith(handStatusEl()); return; }
+    if (first || !dragging) render();
+  }
   else if (m.t === 'hostgone') { hostGone = true; if (m.final) { S = null; pairing('The TV page was closed.'); } else renderStatus(); }
   else if (m.t === 'hostback') { hostGone = false; send({ t: 'hello' }); renderStatus(); }
   else if (m.t === 'fileDone') { if (upload) { upload.done++; if (upload.done >= upload.total) upload = null; render(); } }
@@ -79,6 +86,25 @@ const tiles = (kind, list, cur, pick) => h('div', { class: 'tiles' }, list.map(o
   const c = h('canvas', { width: 160, height: 100, 'data-kind': kind, 'data-id': o.id });
   return h('button', { class: 'tile' + (o.id === cur ? ' on' : ''), 'aria-pressed': o.id === cur, onclick: () => pick(o.id) }, c, h('span', {}, o.name));
 }));
+
+/* ---------- the theremin's status, in words ---------- */
+function handStatusEl() {
+  const t = info.hand;
+  let text = '', bad = false;
+  if (!S.theremin) text = 'Theremin is off.';
+  else if (!t) text = 'Waiting for the TV…';
+  else if (t.status === 'camera') { text = 'The TV computer is asking for the camera: click Allow there.'; bad = true; }
+  else if (t.status === 'camera-blocked' || t.status === 'model-failed') { text = t.error; bad = true; }
+  else if (t.status === 'model') text = 'Loading the hand model…';
+  else if (t.status === 'phone-waiting') { text = 'Waiting for this phone: tap "Start hand tracking" below.'; bad = true; }
+  else if (t.status !== 'tracking') text = 'Starting the camera…';
+  else if (!t.hands) { text = 'Camera is on, but no hands are seen. Step closer and face your palms to the camera.'; bad = true; }
+  else if (!t.active) text = `${t.hands} hand${t.hands > 1 ? 's' : ''} seen. Raise both hands and hold for a second to start.`;
+  else if (t.playing) text = `Playing ${t.freq} Hz at ${t.vol}% volume.`;
+  else text = `${t.hands} hand${t.hands > 1 ? 's' : ''} seen. Bring in your right hand for pitch.`;
+  if (t && S.theremin && !t.audio) { text += ' Sound is blocked: press any key on the TV computer.'; bad = true; }
+  return h('p', { id: 'hand-status', class: 'note', style: 'margin-top:10px;' + (bad ? 'color:#ff9b7a' : '') }, text);
+}
 
 /* ---------- the five sections ---------- */
 function playSection() {
@@ -126,7 +152,10 @@ function sceneSection() {
 function thereminSection() {
   const low = [{ id: 36, name: 'C2' }, { id: 48, name: 'C3' }, { id: 60, name: 'C4' }], oct = [2, 3, 4].map(n => ({ id: n, name: n + ' octaves' }));
   const out = [h('h2', {}, 'Theremin'), h('div', { class: 'row' }, toggle(S.theremin ? 'Theremin is on' : 'Theremin is off', S.theremin, v => set('theremin', v)), toggle('Left-handed', S.lefty, v => set('lefty', v))),
-    h('p', { class: 'note' }, 'Raise both hands and hold for a second to begin. Right hand for pitch, left hand for volume, a fist to mute. Two fists held for a second to stop.'),
+    h('p', { class: 'note' }, 'It plays as soon as it sees your hands: right hand for pitch, left hand for volume, a fist to mute. Two fists held for a second to stop; raise both hands for a second to start again.'),
+    handStatusEl(),
+    h('div', { class: 'row', style: 'margin-top:12px' }, toggle(S.handPreview ? 'Hand preview on TV: on' : 'Hand preview on TV: off', S.handPreview, v => set('handPreview', v))),
+    h('p', { class: 'note' }, 'Shows what the camera sees, which hand plays pitch and which plays volume, and what is going wrong. H on the TV keyboard does the same.'),
     select('Camera', [{ id: 'webcam', name: 'Webcam on the TV computer' }, { id: 'phone', name: 'This phone, on a stand' }], S.camera, v => { set('camera', v); if (v !== 'phone') stopCamera(); })];
   if (S.camera === 'phone') out.push(h('button', { style: 'margin-top:10px', class: tracker ? 'on' : '', onclick: () => tracker ? stopCamera() : startCamera() }, tracker ? 'Tracking hands with this phone. Tap to stop.' : 'Start hand tracking on this phone'),
     h('p', { class: 'note' }, 'Only hand positions are sent, never video. The trip through the relay adds some delay.'));

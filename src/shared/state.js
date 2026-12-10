@@ -38,7 +38,7 @@ export const DEFAULTS = {
   scene: 'noir', layout: 'hero', color: 'propane',
   source: 'tone', playing: false, volume: 0.8, shuffle: false,
   toneMode: 'tone', toneFreq: 107.5,
-  theremin: false, voice: 'classic', rangeLow: 48, rangeOctaves: 3, snap: 'off', room: 'auto', lefty: false, camera: 'webcam',
+  theremin: false, handPreview: false, voice: 'classic', rangeLow: 48, rangeOctaves: 3, snap: 'off', room: 'auto', lefty: false, camera: 'webcam',
   physics: 'pure', tubeLength: 2.4, gas: 1.0,
   tier: 'auto', galleryMinutes: 0, idleDim: true, cameraMotion: true
 };

@@ -6,6 +6,7 @@ import { C_GAS } from '../audio/tube-worklet.js';
 import { Link } from '../shared/link.js';
 import { HandTracker } from '../hands/tracker.js';
 import { Theremin } from '../hands/theremin.js';
+import { HandPreview } from '../hands/preview.js';
 import { SCENES, LAYOUTS, COLORS, TIERS, loadState, saveState, cycle, clamp } from '../shared/state.js';
 
 const state = loadState();
@@ -31,7 +32,8 @@ function set(k, v, quiet) {
   state[k] = v; wake();
   if (k === 'scene' || k === 'layout' || k === 'color') applyLook();
   else if (k === 'tier') stage.setTier(v);
-  else if (k === 'theremin' || k === 'camera') applyTheremin();
+  else if (k === 'theremin' || k === 'camera') { applyTheremin(); if (k === 'theremin' && v) { theremin.arm(); unlock(); } }
+  else if (k === 'handPreview') preview.show(v);
   else if (['rangeLow', 'rangeOctaves', 'snap', 'lefty'].includes(k)) Object.assign(theremin.opt, { rangeLow: state.rangeLow, rangeOctaves: state.rangeOctaves, snap: state.snap, lefty: state.lefty });
   else if (k === 'galleryMinutes') galleryAt = performance.now();
   else applyAudio();
@@ -54,14 +56,26 @@ const theremin = new Theremin({
   gesture: g => { wake(); if (g === 'next' || g === 'prev') set('scene', cycle(SCENES, state.scene, g === 'next' ? 1 : -1)); }
 });
 Object.assign(theremin.opt, { rangeLow: state.rangeLow, rangeOctaves: state.rangeOctaves, snap: state.snap, lefty: state.lefty });
-let tracker = null;
+let tracker = null, phoneAt = 0;
+const preview = new HandPreview(); preview.show(state.handPreview);
 function applyTheremin() {
   const wantCam = state.theremin && state.camera === 'webcam';
   if (wantCam && !tracker) {
-    tracker = new HandTracker((hands, t) => theremin.input(hands, t));
-    unlock(); tracker.start().catch(err => { console.warn('Camera unavailable', err); tracker = null; });
+    // A failed tracker is kept (not dropped) so the preview and the remote can say what went wrong;
+    // turning the theremin off and on again tries once more.
+    const tr = tracker = new HandTracker((hands, t) => theremin.input(hands, t), { onStatus: (st, err) => { if (err) console.warn('Hand tracker:', err); sync(); } });
+    unlock(); tr.start().catch(() => {});
   } else if (!wantCam && tracker) { tracker.stop(); tracker = null; }
   if (!state.theremin) theremin.reset();
+}
+// what the remote's Theremin tab shows
+function handStatus() {
+  const th = theremin, n = th.hands.length;
+  return {
+    status: state.camera === 'phone' ? (performance.now() - phoneAt < 1000 ? 'tracking' : 'phone-waiting') : tracker ? tracker.status : 'off',
+    error: tracker ? tracker.error : '', fps: tracker ? Math.round(tracker.fps) : 0,
+    hands: n, active: th.active, playing: th.active && !th.muted && !!th.freq, freq: Math.round(th.freq), vol: Math.round(th.vol * 100), audio: engine.running
+  };
 }
 
 /* ---------- phone remote ---------- */
@@ -71,7 +85,7 @@ if (!/^\d{6}$/.test(code)) code = newCode();
 let local = 0;      // remotes in the same browser (BroadcastChannel), handy for testing
 function showCode() { codeEl.textContent = code.slice(0, 3) + ' ' + code.slice(3); codeEl.classList.toggle('on', remotes + local === 0); }
 let syncTimer = 0;
-function sync() { clearTimeout(syncTimer); syncTimer = setTimeout(() => { if (link) link.send({ t: 'state', s: state, now: engine.nowPlaying(), tier: stage.tierId, fps: tracker ? Math.round(tracker.fps) : 0 }); }, 60); }
+function sync() { clearTimeout(syncTimer); syncTimer = setTimeout(() => { if (link) link.send({ t: 'state', s: state, now: engine.nowPlaying(), tier: stage.tierId, fps: tracker ? Math.round(tracker.fps) : 0, hand: handStatus() }); }, 60); }
 function startLink() {
   if (link) link.close();
   link = Link(code, 'host', onRemote, status => { if (/^error:/.test(status)) { code = newCode(); startLink(); } showCode(); });
@@ -81,7 +95,7 @@ async function onRemote(msg) {
   if (msg.t === 'peers') { remotes = msg.remotes || 0; showCode(); sync(); return; }
   if (msg.t === 'hello') { if (msg.local) { local = 1; showCode(); } sync(); return; }
   if (msg.t === 'bye') { local = 0; showCode(); return; }
-  if (msg.t === 'hands') { if (state.theremin && state.camera === 'phone') theremin.input(msg.hands); return; }
+  if (msg.t === 'hands') { phoneAt = performance.now(); if (state.theremin && state.camera === 'phone') theremin.input(msg.hands); return; }
   if (msg.t === 'progress' || msg.t === 'relayError') return;
   wake(); unlock();
   if (msg.t === 'set') set(msg.k, msg.v);
@@ -115,6 +129,7 @@ addEventListener('keydown', e => {
   else if (k === 'l') set('layout', cycle(LAYOUTS, state.layout));
   else if (k === 'c') set('color', cycle(COLORS, state.color));
   else if (k === 't') set('theremin', !state.theremin);
+  else if (k === 'h') set('handPreview', !state.handPreview);
   else if (k === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
   else if (k === 'q') set('tier', cycle(TIERS, state.tier));
 });
@@ -132,7 +147,7 @@ addEventListener('pagehide', () => { if (link) link.close(); });
 
 /* ---------- the loop ---------- */
 function wake() { lastActive = performance.now(); }
-let last = performance.now(), lenTimer = 0;
+let last = performance.now(), lenTimer = 0, handSyncAt = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -165,12 +180,16 @@ function frame(now) {
   if (state.galleryMinutes > 0 && now - galleryAt > state.galleryMinutes * 60000) { galleryAt = now; recommended(cycle(SCENES, state.scene, 1)); }
   Object.assign(stage.x, { gas: state.gas * loudGas * idle, beat, bass, pitch, motion: state.cameraMotion });
   stage.frame(dt);
+  preview.draw({ tracker, theremin, camera: state.camera, armed: state.theremin, audio: engine.running, phoneAt });
+  // while the theremin is on, the remote's Theremin tab gets a fresh status every second
+  if (state.theremin && remotes + local > 0 && now - handSyncAt > 1000) { handSyncAt = now; sync(); }
 }
 
 applyLook();
 stage.setTier(state.tier);
 startLink();
 applyTheremin();
+if (state.theremin) theremin.arm();
 unlock();          // works at once where the browser allows autoplay; otherwise on the first key press
 requestAnimationFrame(frame);
-window.rubens = { state, stage, engine, set };   // for the console and tests
+window.rubens = { state, stage, engine, set, theremin, get tracker() { return tracker; } };   // for the console and tests

@@ -1,19 +1,44 @@
 /* Hand tracking with Google's MediaPipe Hand Landmarker: 21 points on each of 2 hands, on-device.
-   Runs in a Web Worker when the browser allows it, and on the main thread otherwise. */
+   Runs in a Web Worker when the browser allows it, and on the main thread otherwise.
+   status: 'starting' → 'camera' (waiting for permission) → 'model' (loading) → 'tracking',
+   or 'camera-blocked' / 'model-failed' with the reason in error. */
 import { summarize, WASM_URL, MODEL_URL } from './summary.js';
 
 export class HandTracker {
-  constructor(onHands, { facing = 'user' } = {}) { this.onHands = onHands; this.facing = facing; this.running = false; this.fps = 0; }
+  constructor(onHands, { facing = 'user', onStatus = () => {} } = {}) {
+    this.onHands = onHands; this.facing = facing; this.onStatus = onStatus;
+    this.running = false; this.fps = 0; this.status = 'off'; this.error = ''; this.where = '';
+  }
+  _set(status, error = '') { this.status = status; this.error = error; this.onStatus(status, error); }
   async start() {
     if (this.running) return true;
-    this.running = true;
+    this.running = true; this._set('camera');
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 }, facingMode: this.facing }, audio: false });
-    } catch (err) { this.running = false; throw err; }
+      this.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 }, facingMode: this.facing }, audio: false });
+    } catch (err) {
+      this.running = false;
+      this._set('camera-blocked', err && err.name === 'NotAllowedError' ? 'The camera was not allowed. Allow it in the browser on this computer.' : err && err.name === 'NotFoundError' ? 'No camera was found on this computer.' : String(err && err.message || err));
+      throw err;
+    }
     if (!this.running) { this._release(); return false; }
+    // The video sits in the page, invisible: some browsers stop delivering frames from a video that
+    // isn't in the document, and the hand preview draws from it.
     const v = this.video = document.createElement('video'); v.playsInline = true; v.muted = true; v.srcObject = this.stream;
+    v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+    document.body.append(v);
     await v.play().catch(() => {});
-    await this._init();
+    this._set('model');
+    try { await this._init(); }
+    catch (err) {
+      // The camera stays on (until the theremin is turned off) so the preview still shows its picture:
+      // that tells "the camera works but the model didn't load" apart from "no camera".
+      this.running = false;
+      // a failed download arrives as a bare Event, which prints as "[object Event]"
+      const why = err instanceof Event || /importScripts|fetch|network|load/i.test(String(err && err.message)) ? 'a file could not be downloaded (cdn.jsdelivr.net or storage.googleapis.com). Check the internet connection or an ad blocker.' : String(err && err.message || err);
+      this._set('model-failed', 'The hand model did not load: ' + why); throw err;
+    }
+    if (!this.running) return false;
+    this._set('tracking');
     this._loop();
     return true;
   }
@@ -32,11 +57,14 @@ export class HandTracker {
         this._w = w;
       });
       if (typeof createImageBitmap !== 'function') throw new Error('no ImageBitmap');
+      this.where = 'worker';
     } catch (err) {
+      console.warn('Hand tracker: worker unavailable, using the main thread', err);
       if (this._w) this._w.terminate(); this.worker = null;
       const { FilesetResolver, HandLandmarker } = await import('@mediapipe/tasks-vision');
       const files = await FilesetResolver.forVisionTasks(WASM_URL);
       this.local = await HandLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL_URL, delegate: 'GPU' }, runningMode: 'VIDEO', numHands: 2 });
+      this.where = 'main thread';
     }
   }
   _emit(hands) { const now = performance.now(); if (this.last) this.fps += (1000 / (now - this.last) - this.fps) * 0.1; this.last = now; this.onHands(hands, now); }
@@ -56,11 +84,11 @@ export class HandTracker {
     };
     step();
   }
-  _release() { if (this.stream) this.stream.getTracks().forEach(t => t.stop()); this.stream = null; }
+  _release() { if (this.stream) this.stream.getTracks().forEach(t => t.stop()); this.stream = null; if (this.video) { this.video.srcObject = null; this.video.remove(); this.video = null; } }
   stop() {
     this.running = false; this._release();
     if (this.worker) { this.worker.terminate(); this.worker = null; }
     if (this.local) { try { this.local.close(); } catch (e) {} this.local = null; }
-    if (this.video) { this.video.srcObject = null; this.video = null; }
+    this._set('off');
   }
 }

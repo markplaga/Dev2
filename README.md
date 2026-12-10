@@ -25,7 +25,7 @@ in another window of the same browser connects without the relay, which is handy
 | Where | What |
 | --- | --- |
 | Phone remote | Now playing, Scene, Theremin, Physics, Display |
-| Keyboard | Space play/pause · ←/→ scene · ↑/↓ gas flow · L layout · C flame color · T theremin · F full screen · Q quality tier |
+| Keyboard | Space play/pause · ←/→ scene · ↑/↓ gas flow · L layout · C flame color · T theremin · H hand preview · F full screen · Q quality tier |
 | Hands (theremin on) | Both hands raised for 1 s: start · open-palm swipe: previous/next scene · two fists for 1 s: stop |
 | Drag and drop | Drop MP3, AAC, FLAC or WAV files on the TV page to queue them |
 

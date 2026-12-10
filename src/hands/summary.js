@@ -9,7 +9,8 @@ export function summarize(lm) {
     if (rt < rp * 1.05) curled++; else if (rt > rp * 1.25) open++;
   }
   const r = v => Math.round(v * 1000) / 1000;
-  return { x: r((wrist.x + lm[9].x) / 2), y: r((wrist.y + lm[9].y) / 2), size: r(size), fist: curled >= 3, open: open >= 3 };
+    // pts: all 21 points (for the hand preview), about 300 bytes a hand
+  return { x: r((wrist.x + lm[9].x) / 2), y: r((wrist.y + lm[9].y) / 2), size: r(size), fist: curled >= 3, open: open >= 3, pts: lm.map(p => [r(p.x), r(p.y)]) };
 }
 export const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm';
 export const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
