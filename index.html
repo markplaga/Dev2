@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rubens Tube</title>
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  body.still, body.still * { cursor: none; }
+  /* The one exception to "no text": the pairing code, small, inside the title-safe margin,
+     shown only while no remote is connected. */
+  #code { position: fixed; right: 5vw; bottom: 5vh; font: 300 1.5vh/1 ui-sans-serif, system-ui, "Helvetica Neue", sans-serif; letter-spacing: 0.34em; color: rgba(255, 244, 230, 0.42); opacity: 0; transition: opacity 2.5s ease; user-select: none; pointer-events: none; }
+  #code.on { opacity: 1; }
+</style>
+</head>
+<body>
+<canvas id="tv"></canvas>
+<div id="code" aria-label="Pairing code"></div>
+<script type="module" src="/src/tv/main.js"></script>
+</body>
+</html>
