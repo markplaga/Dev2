@@ -1,0 +1,10 @@
+{
+  "name": "rubens-tube-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Message relay that links the Rubens Tube TV page and its phone remotes",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "ws": "^8.18.0" }
+}

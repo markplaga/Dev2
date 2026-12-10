@@ -1,0 +1,78 @@
+# Rubens Tube Visualizer
+
+A full-screen simulation of a flame tube that dances to music, built to run on a television. The
+flames are driven by real acoustic physics, so they form true standing waves. A hand-tracking theremin
+lets anyone in the room play the tube. Requirements are in [PRD.md](PRD.md).
+
+## Run it
+
+```
+npm install
+npm run dev        # TV page at http://localhost:5173/, phone remote at /remote.html
+npm test           # physics check: flame peaks at half a wavelength, low flames at the closed ends
+npm run build      # static site in dist/
+```
+
+Open the TV page full screen on the computer connected to the TV (press **F**). The browser only
+starts audio after one key press or click on that computer, so press any key once. To skip that on a
+dedicated machine, allow sound for the site in the browser's site settings.
+
+Open `remote.html` on a phone and type the six-digit code from the corner of the TV. A remote opened
+in another window of the same browser connects without the relay, which is handy for testing.
+
+## Controls
+
+| Where | What |
+| --- | --- |
+| Phone remote | Now playing, Scene, Theremin, Physics, Display |
+| Keyboard | Space play/pause · ←/→ scene · ↑/↓ gas flow · L layout · C flame color · T theremin · F full screen · Q quality tier |
+| Hands (theremin on) | Both hands raised for 1 s: start · open-palm swipe: previous/next scene · two fists for 1 s: stop |
+| Drag and drop | Drop MP3, AAC, FLAC or WAV files on the TV page to queue them |
+
+## How it is built
+
+| Part | File | Notes |
+| --- | --- | --- |
+| Tube simulation | `src/audio/tube-worklet.js` | AudioWorklet. 1D finite-difference waveguide (up to 256 cells), speaker at one end, closed cap at the other. Flame height is the time-averaged square root of local pressure. Also a 2D plate for the flame table. |
+| Audio engine | `src/audio/engine.js` | Music-file queue (gapless, shuffle, IndexedDB), room microphone, tab or system audio, tone generator. Every source feeds the same simulation. |
+| Analysis | `src/audio/analysis.js` | Loudness, beats, dominant pitch and key. Only nudges gas, light and (in Expressive mode) tube length. |
+| Theremin | `src/hands/*`, `src/audio/theremin-synth.js` | MediaPipe Hand Landmarker (worker first, main thread as fallback), five voices, three convolution reverbs, scale snap, gestures. |
+| Flames | `src/render/flames.js` | One raymarched volume per tube: animated 3D noise, blackbody-style color ramp, merging neighbors, drafts, torn-off flamelets. |
+| Scenes and layouts | `src/render/world.js`, `tube.js`, `textures.js` | Six scenes, six layouts, seven flame colors. All textures are procedural, so there are no image downloads. |
+| Finishing | `src/render/stage.js` | HDR, cross-dissolves, heat shimmer, depth of field, bloom, filmic tone mapping, grain, vignette, quality tiers and the frame-time watchdog. |
+| TV page | `src/tv/main.js` | State, keyboard, pairing code, idle dimming, gallery mode. |
+| Remote | `src/remote/*`, `src/shared/link.js` | `Link()` ported from Boxsmith's `remote.js`: BroadcastChannel plus relay WebSocket, de-duplication, backoff, 1 MiB chunks with `got` confirmation. |
+| Relay | `relay/` | Copied from markplaga/Boxsmith. See `relay/README.md` to deploy it as its own Space. |
+
+## Deploying
+
+- **Site:** `.github/workflows/pages.yml` builds and publishes `dist/` to GitHub Pages on every push to
+  `main` (enable Pages with "GitHub Actions" as the source).
+- **Relay:** create the Docker Space `MarkTheArtist/rubens-tube-relay` from `relay/` and set
+  `ALLOWED_ORIGINS=https://markplaga.github.io`. Until it exists the pages fall back to the Boxsmith
+  relay, and `?relay=wss://host/ws` overrides the address.
+
+## Where this build stands against the PRD
+
+Built and exercised in a headless browser: the physics (tested), all five sources' plumbing, both
+physics modes, six scenes, six layouts, seven flame colors, dissolves, quality tiers, idle dimming,
+gallery mode, saved state, keyboard, pairing, the remote's five sections, and music files sent from the
+phone through a locally run relay.
+
+Not yet done, or done differently:
+
+- **Temporal anti-aliasing** is not implemented. Edges use 4x MSAA plus film grain.
+- **WebGPU** is not used; rendering is WebGL2 only.
+- **Embers** (optional in the PRD) are not drawn.
+- **Reflections** in polished floors and the pool show the flames only, not the tube.
+- **Remote preview tiles** are small animated sketches of each look, not renders from the TV.
+- **MediaPipe** loads its WebAssembly from jsDelivr and its model from Google's model store the first
+  time the theremin is switched on. Camera frames still never leave the device.
+- **Tab or system audio** needs a key press on the TV computer before the browser shows its share prompt.
+
+Not verified here, because this was built on a cloud machine with no GPU, camera, microphone or TV:
+
+- Frame rates per tier, the 60 ms sound-to-flame and 50 ms hand-to-sound targets, and the 12-hour run.
+- Hand tracking and gestures with a real camera, and the iPhone-as-camera path.
+- The realism review against real Rubens tube footage.
+- The deployed relay Space and the GitHub Pages site (neither has been created).
