@@ -141,8 +141,14 @@ export class AudioEngine {
 
   /* ---------- tone generator: pure tones, slow sweeps and chords ---------- */
   setTone(mode, freq) {
+    const modeChanged = mode && mode !== this.toneMode;
     if (mode) this.toneMode = mode; if (freq) this.toneFreq = freq;
-    if (this.tone) { this._stopTone(); if (this.playing && this.source === 'tone') this._startTone(); }
+    if (this.tone && !modeChanged && this.toneMode !== 'sweep') {
+      // A new pitch glides on the running oscillators. Restarting them (as before) faded the tone to
+      // silence and back on every step, so the standing wave never had time to build while tuning.
+      const t = this.ctx.currentTime;
+      this.tone.oscs.forEach((o, i) => o.frequency.setTargetAtTime(this.toneFreq * this.tone.ratios[i], t, 0.03));
+    } else if (this.tone) { this._stopTone(); if (this.playing && this.source === 'tone') this._startTone(); }
     this.onChange();
   }
   _startTone() {
@@ -159,7 +165,7 @@ export class AudioEngine {
         oscs[0].frequency.setTargetAtTime(50 * Math.pow(13, tri), ctx.currentTime, 0.1);
       }, 100);
     }
-    this.tone = { g, oscs, timer };
+    this.tone = { g, oscs, timer, ratios };
   }
   _stopTone() {
     const t = this.tone; if (!t) return; this.tone = null; clearInterval(t.timer);

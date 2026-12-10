@@ -45,8 +45,16 @@ export function Link(room, role, onMessage, onStatus) {
   let tokens = PIECES_PER_SEC, lastTok = performance.now(), pumpTimer = 0;
   let bc = null, ws = null, closed = false, retry = 0, timer = null, relayState = 'connecting';
   const override = relayOverride();
-  // The Rubens Tube Space first; if it never answers, the Boxsmith Space works unchanged as a fallback.
-  const relayURL = () => override || (!joinedOnce && retry >= 3 && retry % 2 === 1 ? FALLBACK_RELAY : DEFAULT_RELAY);
+  /* Which relay. The Rubens Tube Space first and the Boxsmith Space as a fallback, tried in turn after
+     each failed attempt. Once a relay works, the link sticks to it when it reconnects (and remembers it
+     for next time), so a dropped phone comes back to the same room as the TV. A remote that finds no TV
+     on one relay looks on the other before giving up. */
+  const urls = override ? [override] : [DEFAULT_RELAY, FALLBACK_RELAY];
+  let ui = 0;
+  try { const last = localStorage.getItem(KEY + '-last'); if (urls.includes(last)) ui = urls.indexOf(last); } catch (e) {}
+  const relayURL = () => urls[ui];
+  const otherRelay = () => { ui = (ui + 1) % urls.length; };
+  let lookedElsewhere = false;     // a remote that got 'nohost' has already tried the other relay
   const deliver = msg => {
     if (!msg || msg.from === role || msg.src === me) return;
     if (msg.mid) { if (seen.includes(msg.mid)) return; seen.push(msg.mid); if (seen.length > 500) seen.shift(); }   // same packet by both routes
@@ -64,19 +72,26 @@ export function Link(room, role, onMessage, onStatus) {
   const status = s => { relayState = s; onStatus(s); };
   const open = () => {
     if (closed) return;
-    let sock;
+    clearTimeout(timer);
+    let sock, joined = false, switching = false;
     try { sock = new WebSocket(relayURL()); } catch (e) { status('offline'); return; }
     ws = sock;
     sock.onopen = () => { retry = 0; sock.send(JSON.stringify({ t: 'join', room, role })); for (const m of outbox) { m.i = 0; m.sent = 0; } pump(); };
     sock.onmessage = e => {
       let msg; try { msg = JSON.parse(e.data); } catch (err) { return; }
       if (msg.t === 'joined') {
+        joined = true; lookedElsewhere = false;
+        try { localStorage.setItem(KEY + '-last', relayURL()); } catch (err) {}
         status('relay'); if (role === 'host') onMessage({ t: 'peers', remotes: msg.remotes });
         // back after a drop: anything big that wasn't confirmed in the last 5 minutes goes again
         if (joinedOnce) { const now = Date.now(); for (const m of unacked.splice(0)) if (now - m.doneAt < 300000 && !outbox.some(o => o.wid === m.wid)) outbox.push(Object.assign(m, { i: 0, sent: 0 })); }
         joinedOnce = true; pump(); return;
       }
-      if (msg.t === 'nohost') { status('nohost'); return; }
+      if (msg.t === 'nohost') {
+        // the TV may be on the other relay: look there once before saying there's no TV
+        if (urls.length > 1 && !lookedElsewhere) { lookedElsewhere = true; switching = true; otherRelay(); return; }
+        status('nohost'); return;
+      }
       if (msg.t === 'error' && msg.code) { onMessage({ t: 'relayError', code: msg.code, text: msg.msg || msg.code }); return; }   // a message was refused; the link is fine
       if (msg.t === 'error') { status('error:' + msg.msg); closed = role === 'host'; return; }
       if (msg.t === 'hostgone' || msg.t === 'hostback' || msg.t === 'peers') { onMessage(msg); return; }
@@ -85,13 +100,22 @@ export function Link(room, role, onMessage, onStatus) {
     sock.onclose = () => {
       if (ws === sock) ws = null;
       if (closed) return;
+      if (switching) { timer = setTimeout(open, 200); return; }
+      if (!joined) otherRelay();         // this relay didn't answer (or isn't there): try the other one next
       if (relayState !== 'nohost') status('offline');
-      clearTimeout(timer);
       timer = setTimeout(open, Math.min(15000, 1500 * 2 ** retry++));   // the free Space may be waking up
     };
     sock.onerror = () => {};
   };
   open();
+  // A phone that wakes up, or a computer that gets its network back, reconnects at once instead of
+  // waiting out the backoff.
+  const reconnectNow = () => {
+    if (closed || (ws && ws.readyState <= 1)) return;
+    retry = 0; open();
+  };
+  const onVisible = () => { if (typeof document === 'undefined' || document.visibilityState === 'visible') reconnectNow(); };
+  try { document.addEventListener('visibilitychange', onVisible); addEventListener('online', reconnectNow); addEventListener('pageshow', reconnectNow); } catch (e) {}
   let n = 0;
   const stamp = p => Object.assign({}, p, { mid: me + '.' + (n++), src: me, from: role });
   function pump() {
@@ -112,15 +136,18 @@ export function Link(room, role, onMessage, onStatus) {
     send(obj, opts = {}) {
       const big = JSON.stringify(obj).length > RELAY_PIECE;
       if (big) obj = Object.assign({}, obj, { wid: me + '.w' + (n++) });
+      // A small message carries ONE id by both routes, so a TV in the same browser gets it once: a
+      // 'toggle' that arrived twice would start and stop the tone in the same instant.
+      if (!big) { sendNow(obj); return; }
       if (bc) for (const p of splitMessage(obj)) bc.postMessage(stamp(p));   // same browser: no pacing needed
-      if (!big) { if (ws && ws.readyState === 1 && relayState === 'relay') ws.send(JSON.stringify(stamp(obj))); return; }
       // the relay copy is cut separately, with its own chunk id
       const parts = splitMessage(obj, RELAY_PIECE, (obj.id || 'm') + '~r' + me + (n++)).map(p => JSON.stringify(stamp(p)));
       outbox.push({ wid: obj.wid, texts: parts, i: 0, sent: 0, bytes: parts.reduce((a, t) => a + t.length, 0), onProgress: opts.onProgress });
       pump();
     },
     get sending() { return outbox.length || unacked.length ? { queued: outbox.length, pieces: outbox[0] ? outbox[0].texts.length : 0, sent: outbox[0] ? outbox[0].i : 0, unconfirmed: unacked.length } : null; },
-    close() { closed = true; clearTimeout(timer); if (bc) bc.close(); if (ws) ws.close(); },
+    close() { closed = true; clearTimeout(timer); try { document.removeEventListener('visibilitychange', onVisible); removeEventListener('online', reconnectNow); removeEventListener('pageshow', reconnectNow); } catch (e) {} if (bc) bc.close(); if (ws) ws.close(); },
+    get connected() { return relayState === 'relay' && !!ws && ws.readyState === 1; },
     get relay() { return relayState; }
   };
 }

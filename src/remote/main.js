@@ -16,7 +16,15 @@ const h = (tag, attrs = {}, ...kids) => {
   for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(kid));
   return el;
 };
-const send = m => link && link.send(m);
+// While the link is down, setting changes wait here (the newest value of each wins) and go out the
+// moment it reconnects, so nothing tapped during a dropout is lost.
+const pending = new Map();
+const send = m => {
+  if (!link) return;
+  if (m.t === 'set' && !link.connected) pending.set(m.k, m);
+  link.send(m);      // also reaches a TV page in this same browser at once
+};
+function flush() { for (const m of pending.values()) link.send(m); pending.clear(); }
 const set = (k, v) => { if (S) S[k] = v; send({ t: 'set', k, v }); render(); };
 // sliders are throttled to 20 updates a second, well under the relay's cap
 const throttled = {};
@@ -32,7 +40,7 @@ function connect(c) {
   if (link) link.close();
   link = Link(code, 'remote', onMessage, st => {
     relay = st;
-    if (st === 'relay') { try { localStorage.setItem(KEY, code); } catch (e) {} send({ t: 'hello' }); }
+    if (st === 'relay') { try { localStorage.setItem(KEY, code); } catch (e) {} flush(); send({ t: 'hello' }); }
     if (st === 'nohost' && !S) { link.close(); link = null; pairing('No TV is showing that code right now.'); return; }
     renderStatus();
   });
@@ -79,7 +87,7 @@ function playSection() {
   out.push(h('div', { class: 'title' }, title));
   out.push(h('div', { class: 'row' },
     h('button', { 'aria-label': 'Previous', disabled: src !== 'files', onclick: () => send({ t: 'cmd', op: 'prev' }) }, '‹'),
-    h('button', { class: 'play', 'aria-label': S.playing ? 'Pause' : 'Play', onclick: () => { S.playing = !S.playing; send({ t: 'cmd', op: 'toggle' }); render(); } }, S.playing ? '❙❙' : '▶'),
+    h('button', { class: 'play', 'aria-label': S.playing ? 'Pause' : 'Play', onclick: () => set('playing', !S.playing) }, S.playing ? '❙❙' : '▶'),
     h('button', { 'aria-label': 'Next', disabled: src !== 'files', onclick: () => send({ t: 'cmd', op: 'next' }) }, '›'),
     h('span', { class: 'grow' }), toggle('Shuffle', S.shuffle, v => set('shuffle', v))));
   if (now.running === false) out.push(h('p', { class: 'note' }, 'Press any key on the TV computer once so the browser lets sound start.'));
@@ -143,9 +151,9 @@ const TABS = [['play', 'Playing', playSection], ['scene', 'Scene', sceneSection]
 
 function renderStatus() {
   const el = document.querySelector('.status'); if (!el) return;
-  const ok = S && !hostGone && (relay === 'relay' || relay === 'connecting' || relay === 'offline');
-  el.className = 'status' + (S && !hostGone ? ' on' : '');
-  el.lastChild.textContent = !S ? 'Looking for the TV…' : hostGone ? 'The TV went away. Waiting for it…' : relay === 'relay' ? `Connected · ${code.slice(0, 3)} ${code.slice(3)}` : 'Connected in this browser';
+  const up = S && !hostGone && relay === 'relay';
+  el.className = 'status' + (up ? ' on' : '');
+  el.lastChild.textContent = !S ? 'Looking for the TV…' : hostGone ? 'The TV went away. Waiting for it…' : up ? `Connected · ${code.slice(0, 3)} ${code.slice(3)}` : 'Reconnecting… changes will be sent when it’s back';
 }
 function render() {
   if (!code) return pairing();
