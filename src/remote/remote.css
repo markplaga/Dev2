@@ -26,9 +26,19 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .field { display: flex; justify-content: space-between; align-items: baseline; margin: 18px 0 6px; }
 .field b { font-weight: 400; } .field em { font-style: normal; color: var(--dim); font-size: 15px; font-variant-numeric: tabular-nums; }
 input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; background: none; margin: 0; }
-input[type=range]::-webkit-slider-runnable-track { height: 3px; background: linear-gradient(90deg, var(--fire), var(--line)); border-radius: 2px; }
+/* The track is lit from the low end up to the thumb (--p, set by the page), so more always looks like more. */
+input[type=range] { --p: 0%; }
+input[type=range]::-webkit-slider-runnable-track { height: 3px; background: linear-gradient(90deg, var(--fire) var(--p), var(--line) var(--p)); border-radius: 2px; }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; background: var(--text); margin-top: -12px; border: 0; }
-input[type=range]::-moz-range-track { height: 3px; background: var(--line); } input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: var(--text); border: 0; }
+input[type=range]::-moz-range-track { height: 3px; background: var(--line); } input[type=range]::-moz-range-progress { height: 3px; background: var(--fire); } input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: var(--text); border: 0; }
+/* Volume: a wedge, thin at silent and thick at full, filled up to the thumb. The input's own track is
+   hidden; the wedge sits behind it, inset by half the thumb so its ends line up with the thumb's travel. */
+.wedge { position: relative; }
+.wedge::before { content: ''; position: absolute; left: 13px; right: 13px; top: 8px; bottom: 8px; pointer-events: none;
+  background: linear-gradient(90deg, var(--fire) var(--p), var(--line) var(--p)); clip-path: polygon(0 calc(100% - 2px), 100% 0, 100% 100%, 0 100%); }
+.wedge input[type=range]::-webkit-slider-runnable-track { background: none; }
+.wedge input[type=range]::-moz-range-track, .wedge input[type=range]::-moz-range-progress { background: none; }
+.wedge input[type=range] { position: relative; display: block; }
 select { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 13px 14px; min-height: 48px; }
 .play { width: 76px; height: 76px; border-radius: 50%; font-size: 26px; border-color: var(--fire); color: var(--fire2); padding: 0; }
 .title { font-size: 21px; margin: 2px 0 14px; min-height: 30px; overflow-wrap: anywhere; }

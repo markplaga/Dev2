@@ -76,10 +76,14 @@ const toggle = (label, on, pick) => h('button', { class: on ? 'on' : '', 'aria-p
 let dragging = false;
 function range(label, k, min, max, step, fmt, map) {
   const val = h('em', {}, fmt(S[k]));
+  let wrap = null;
+  const fill = x => { const p = Math.max(0, Math.min(100, (x - min) / (max - min) * 100)) + '%'; inp.style.setProperty('--p', p); if (wrap) wrap.style.setProperty('--p', p); };
   const inp = h('input', { type: 'range', min, max, step, value: map ? map.to(S[k]) : S[k], 'aria-label': label,
-    oninput: e => { dragging = true; const v = map ? map.from(+e.target.value) : +e.target.value; slide(k, v); val.textContent = fmt(v); },
+    oninput: e => { dragging = true; fill(+e.target.value); const v = map ? map.from(+e.target.value) : +e.target.value; slide(k, v); val.textContent = fmt(v); },
     onchange: () => { dragging = false; } });
-  return [h('div', { class: 'field' }, h('b', {}, label), val), inp];
+  if (k === 'volume') wrap = h('div', { class: 'wedge' }, inp);
+  fill(+inp.value);
+  return [h('div', { class: 'field' }, h('b', {}, label), val), wrap || inp];
 }
 const select = (label, list, cur, pick) => [h('div', { class: 'field' }, h('b', {}, label)), h('select', { 'aria-label': label, onchange: e => pick(e.target.value) }, list.map(o => h('option', { value: o.id, selected: String(o.id) === String(cur) }, o.name)))];
 const tiles = (kind, list, cur, pick) => h('div', { class: 'tiles' }, list.map(o => {
