@@ -39,12 +39,41 @@ To never need that key press on the TV computer, do one of these once:
 Open `remote.html` on a phone and type the six-digit code from the corner of the TV. A remote opened
 in another window of the same browser connects without the relay, which is handy for testing.
 
+## Install it as an app
+
+Both pages install as apps with their own icons: **Rubens Tube** (the TV page, opens full screen) and
+**Rubens Remote** (the phone remote).
+
+- **Android (Chrome):** open the page, tap the ⋮ menu, then **Install app** (or **Add to Home screen**).
+  Install Rubens Tube on the phone you cast from, and Rubens Remote on the phone you hold.
+- **Mac (Chrome or Edge):** open the page and click the install icon at the right of the address bar,
+  or ⋮ menu, **Cast, save and share**, **Install page as app**.
+- **Mac (Safari 17 or later):** **File**, **Add to Dock**.
+- **iPhone (Safari):** the Share button, then **Add to Home Screen**.
+
+### Versions and updates
+
+Every push to `main` is a release. The deploy stamps it as version `1.0.<run number>` (the
+`major.minor` comes from `package.json`); nothing has to be bumped by hand. Installed apps check on
+launch, every hour, and when brought back after 5 minutes, and then show **"… v1.0.N is ready. Update
+now / Later"**. This is the same PWA-UPDATE-SYSTEM v2 as Lasersmith: one cache per release, the new
+release waits until you choose Update now, and your settings and music are kept.
+
+- **TV page:** the banner sits bottom left; tap it, or press **U**. The version shows under the pairing
+  code. Because nobody sits at the TV, the remote's **Display** tab shows the TV's version and has an
+  **Update the TV** button. After the TV reloads, tap the casting phone's screen once for sound.
+- **Remote:** a banner at the top, and **Display**, **App version**, **Check for updates**.
+
+Files: `src/pwa/sw.js` (the service worker, from Lasersmith), `src/pwa/update.js` (the banner and
+checks), `tools/pwa-plugin.js` (stamps the release into both pages, `sw.js` and `version.json`),
+`public/*.webmanifest`, and `public/icons/` (drawn by `npm run icons`, `tools/make-icons.mjs`).
+
 ## Controls
 
 | Where | What |
 | --- | --- |
 | Phone remote | Now playing, Scene, Theremin, Physics, Display |
-| Keyboard | Space play/pause · ←/→ scene · ↑/↓ gas flow · L layout · C flame color · T theremin · H hand preview · F full screen · Q quality tier |
+| Keyboard | Space play/pause · ←/→ scene · ↑/↓ gas flow · L layout · C flame color · T theremin · H hand preview · F full screen · Q quality tier · U update the app |
 | Hands (theremin on) | Both hands raised for 1 s: start · open-palm swipe: previous/next scene · two fists for 1 s: stop |
 | Drag and drop | Drop MP3, AAC, FLAC or WAV files on the TV page to queue them |
 

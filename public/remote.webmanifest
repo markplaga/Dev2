@@ -1,0 +1,19 @@
+{
+  "name": "Rubens Remote",
+  "short_name": "Rubens Remote",
+  "description": "The phone remote for Rubens Tube: music, scenes, theremin and settings.",
+  "id": "./remote.html",
+  "start_url": "./remote.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0908",
+  "theme_color": "#0a0908",
+  "categories": ["music", "entertainment"],
+  "icons": [
+    { "src": "icons/remote-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/remote-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/remote-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/remote.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

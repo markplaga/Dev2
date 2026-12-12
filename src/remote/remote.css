@@ -39,6 +39,12 @@ input[type=range]::-moz-range-track { height: 3px; background: var(--line); } in
 .wedge input[type=range]::-webkit-slider-runnable-track { background: none; }
 .wedge input[type=range]::-moz-range-track, .wedge input[type=range]::-moz-range-progress { background: none; }
 .wedge input[type=range] { position: relative; display: block; }
+/* PWA-UPDATE-SYSTEM v2 banner */
+.update-bar { position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 10px); z-index: 20; display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between; max-width: 536px; margin: 0 auto; background: var(--panel); border: 1.5px solid var(--fire); border-radius: 14px; padding: 12px 14px; font: 400 15px/1.35 ui-sans-serif, system-ui, sans-serif; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.update-bar[hidden] { display: none; }
+.update-bar span:last-child { display: flex; gap: 8px; }
+.update-bar button { min-height: 40px; padding: 8px 14px; border-color: var(--fire); color: var(--fire2); }
+.update-bar button.ghost { border-color: var(--line); color: var(--text); }
 select { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 13px 14px; min-height: 48px; }
 .play { width: 76px; height: 76px; border-radius: 50%; font-size: 26px; border-color: var(--fire); color: var(--fire2); padding: 0; }
 .title { font-size: 21px; margin: 2px 0 14px; min-height: 30px; overflow-wrap: anywhere; }

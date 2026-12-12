@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rubens Tube</title>
 <meta name="theme-color" content="#000000">
-<link rel="icon" href="data:,">
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
@@ -15,6 +14,16 @@
   #code { position: fixed; right: 5vw; bottom: 5vh; font: 300 1.5vh/1 ui-sans-serif, system-ui, "Helvetica Neue", sans-serif; letter-spacing: 0.34em; color: rgba(255, 244, 230, 0.42); opacity: 0; transition: opacity 2.5s ease; user-select: none; pointer-events: none; }
   #code.on { opacity: 1; }
   /* Shown only while the browser is holding sound back: one key press or click on this computer starts it. */
+  /* the version, under the pairing code (and whenever an update is ready) */
+  #ver { position: fixed; right: 5vw; bottom: calc(5vh - 2.4vh); font: 300 1.1vh/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.12em; color: rgba(255, 244, 230, 0.32); opacity: 0; transition: opacity 2.5s ease; pointer-events: none; }
+  #ver.on { opacity: 1; }
+  /* PWA-UPDATE-SYSTEM v2 banner, small and inside the title-safe margin */
+  .update-bar { position: fixed; left: 5vw; bottom: 5vh; display: flex; gap: 1.4vh; align-items: center; padding: 1vh 1.2vh 1vh 2vh; border-radius: 99px; background: rgba(0, 0, 0, 0.7); border: 1px solid rgba(255, 154, 60, 0.6); font: 400 1.7vh/1.3 ui-sans-serif, system-ui, sans-serif; color: rgba(255, 244, 230, 0.92); z-index: 5; }
+  .update-bar[hidden] { display: none; }
+  .update-bar span:last-child { display: flex; gap: 0.8vh; }
+  .update-bar button { font: inherit; color: #1a0f05; background: #ff9a3c; border: 0; border-radius: 99px; padding: 0.7vh 1.6vh; cursor: pointer; }
+  .update-bar button.ghost { background: none; color: inherit; border: 1px solid rgba(255, 244, 230, 0.35); }
+  body.still .update-bar, body.still .update-bar * { cursor: none; }
   #sound { position: fixed; left: 50%; bottom: 9vh; transform: translateX(-50%); padding: 1.2vh 2.4vh; border-radius: 99px; background: rgba(0, 0, 0, 0.55); font: 400 2.2vh/1.3 ui-sans-serif, system-ui, "Helvetica Neue", sans-serif; color: rgba(255, 244, 230, 0.9); opacity: 0; transition: opacity 0.6s ease; user-select: none; pointer-events: none; white-space: nowrap; }
   #sound.on { opacity: 1; }
   #sound.ask { animation: ask 1s ease 3; }
@@ -24,6 +33,7 @@
 <body>
 <canvas id="tv"></canvas>
 <div id="code" aria-label="Pairing code"></div>
+<div id="ver" aria-label="App version"></div>
 <div id="sound" role="status">Press any key or click here to turn on sound</div>
 <script type="module" src="/src/tv/main.js"></script>
 </body>

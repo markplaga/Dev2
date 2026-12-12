@@ -1,6 +1,7 @@
 /* The phone remote: a companion page on the same site. It joins the TV's room through the relay
    and sends setting changes; the TV sends back its state so every phone stays in sync. */
 import { Link } from '../shared/link.js';
+import { initUpdates } from '../pwa/update.js';
 import { SCENES, LAYOUTS, COLORS, SOURCES, TONES, VOICES, SNAPS, ROOMS, TIERS, DEFAULTS } from '../shared/state.js';
 import { drawTile } from './tiles.js';
 
@@ -50,8 +51,8 @@ function connect(c) {
 }
 function onMessage(m) {
   if (m.t === 'state') {
-    const first = !S, key = JSON.stringify([m.s, m.now, m.tier]), same = key === lastKey; lastKey = key;
-    S = Object.assign({}, DEFAULTS, m.s); now = m.now || {}; info = { tier: m.tier, fps: m.fps, hand: m.hand }; hostGone = false;
+    const first = !S, key = JSON.stringify([m.s, m.now, m.tier, m.app]), same = key === lastKey; lastKey = key;
+    S = Object.assign({}, DEFAULTS, m.s); now = m.now || {}; info = { tier: m.tier, fps: m.fps, hand: m.hand, app: m.app }; hostGone = false;
     // the TV sends the theremin's status every second: then only that line changes, so an open menu stays open
     if (same && !first) { const el = document.getElementById('hand-status'); if (el) el.replaceWith(handStatusEl()); return; }
     if (first || !dragging) render();
@@ -185,7 +186,24 @@ function displaySection() {
     h('p', { class: 'note' }, info.tier ? `Running at the ${TIERS.find(t => t.id === info.tier).name} tier.` : ''),
     select('Gallery mode', mins, S.galleryMinutes, v => set('galleryMinutes', +v)),
     h('div', { class: 'row', style: 'margin-top:18px' }, toggle('Idle dimming', S.idleDim, v => set('idleDim', v)), toggle('Camera motion', S.cameraMotion, v => set('cameraMotion', v))),
+    ...appSection(),
     h('h2', {}, 'This remote'), h('button', { onclick: () => { try { localStorage.removeItem(KEY); } catch (e) {} if (link) { send({ t: 'bye' }); link.close(); link = null; } S = null; code = ''; pairing(); } }, 'Pair with a different TV')];
+}
+/* ---------- installed app: versions and updates (src/pwa/) ---------- */
+const pwaApp = initUpdates({ name: 'Rubens Remote', busy: () => !!upload, onChange: () => { if (tab === 'display' && !dragging) render(); } });
+function appSection() {
+  const tv = info.app, out = [h('h2', {}, 'App version')];
+  // The TV page: nobody sits at the TV, so its update is started from here.
+  if (tv) {
+    out.push(h('p', { class: 'note' }, `TV: Rubens Tube v${tv.version}` + (tv.ready ? ` · v${tv.ready} is ready` : '') + (tv.status && !tv.ready ? ` · ${tv.status}` : '')));
+    if (tv.ready) out.push(h('p', { class: 'note' }, 'Updating reloads the TV page. Afterwards, tap the screen of the phone you cast from once so sound can start again.'));
+    if (tv.supported) out.push(h('div', { class: 'row', style: 'margin-top:10px' },
+      tv.ready ? h('button', { class: 'on', onclick: () => send({ t: 'cmd', op: 'updateApp' }) }, 'Update the TV') : h('button', { onclick: () => send({ t: 'cmd', op: 'checkApp' }) }, 'Check the TV for updates')));
+  }
+  out.push(h('p', { class: 'note', style: 'margin-top:14px' }, `This remote: Rubens Remote v${pwaApp.version}` + (pwaApp.status ? ` · ${pwaApp.status}` : '')));
+  if (pwaApp.supported) out.push(h('div', { class: 'row', style: 'margin-top:10px' },
+    pwaApp.ready ? h('button', { class: 'on', onclick: () => pwaApp.apply() }, 'Update this remote') : h('button', { onclick: () => pwaApp.check(true) }, 'Check for updates')));
+  return out;
 }
 const TABS = [['play', 'Playing', playSection], ['scene', 'Scene', sceneSection], ['theremin', 'Theremin', thereminSection], ['physics', 'Physics', physicsSection], ['display', 'Display', displaySection]];
 

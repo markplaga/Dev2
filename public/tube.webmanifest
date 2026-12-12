@@ -1,0 +1,20 @@
+{
+  "name": "Rubens Tube",
+  "short_name": "Rubens Tube",
+  "description": "A flame tube that dances to music, built for the TV. Cast it from a phone or run it full screen on a computer.",
+  "id": "./index.html",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "categories": ["music", "entertainment"],
+  "icons": [
+    { "src": "icons/tube-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/tube-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/tube-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/tube.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

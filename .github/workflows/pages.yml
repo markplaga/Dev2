@@ -21,7 +21,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # Every deploy is a new release: version 1.0.<run number>, stamped by tools/pwa-plugin.js.
+      # Installed apps see it on their next check and offer the update.
       - run: npm run build
+        env:
+          RELEASE_NOTES: ${{ github.event.head_commit.message }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

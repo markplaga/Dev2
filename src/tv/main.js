@@ -7,6 +7,7 @@ import { Link } from '../shared/link.js';
 import { HandTracker } from '../hands/tracker.js';
 import { Theremin } from '../hands/theremin.js';
 import { HandPreview } from '../hands/preview.js';
+import { initUpdates } from '../pwa/update.js';
 import { SCENES, LAYOUTS, COLORS, TIERS, loadState, saveState, cycle, clamp } from '../shared/state.js';
 
 const state = loadState();
@@ -94,9 +95,16 @@ function newCode() { const c = String(100000 + Math.floor(Math.random() * 900000
 let code = ''; try { code = localStorage.getItem('rubens-code') || ''; } catch (e) {}
 if (!/^\d{6}$/.test(code)) code = newCode();
 let local = 0;      // remotes in the same browser (BroadcastChannel), handy for testing
-function showCode() { codeEl.textContent = code.slice(0, 3) + ' ' + code.slice(3); codeEl.classList.toggle('on', remotes + local === 0); }
+function showCode() { codeEl.textContent = code.slice(0, 3) + ' ' + code.slice(3); codeEl.classList.toggle('on', remotes + local === 0); if (typeof verEl !== 'undefined') showVersion(); }
 let syncTimer = 0;
-function sync() { clearTimeout(syncTimer); syncTimer = setTimeout(() => { if (link) link.send({ t: 'state', s: state, now: engine.nowPlaying(), tier: stage.tierId, fps: tracker ? Math.round(tracker.fps) : 0, hand: handStatus() }); }, 60); }
+function sync() { clearTimeout(syncTimer); syncTimer = setTimeout(() => { if (link) link.send({ t: 'state', s: state, now: engine.nowPlaying(), tier: stage.tierId, fps: tracker ? Math.round(tracker.fps) : 0, hand: handStatus(), app: appInfo() }); }, 60); }
+
+/* ---------- installed app: version and updates (src/pwa/) ---------- */
+// Nobody sits at the TV, so the remote shows this page's version and can start its update.
+const app = initUpdates({ name: 'Rubens Tube', flush: () => { saveState(state); return true; }, onChange: () => { showVersion(); sync(); } });
+function appInfo() { return { version: app.version, ready: app.ready, status: app.status, supported: app.supported }; }
+const verEl = document.getElementById('ver');
+function showVersion() { verEl.textContent = 'v' + app.version + (app.ready ? ' · update ready: press U' : ''); verEl.classList.toggle('on', codeEl.classList.contains('on') || !!app.ready); }
 function startLink() {
   if (link) link.close();
   link = Link(code, 'host', onRemote, status => { if (/^error:/.test(status)) { code = newCode(); startLink(); } showCode(); });
@@ -121,6 +129,8 @@ async function onRemote(msg) {
     else if (msg.op === 'remove') engine.removeTrack(msg.id);
     else if (msg.op === 'playTrack') { const i = engine.tracks.findIndex(t => t.id === msg.id); if (i >= 0) { state.source = 'files'; engine.setSource('files'); engine.index = i; engine._stopFiles(false); engine.pauseAt = 0; set('playing', true); if (engine.running) engine._startTrack(i, 0); } }
     else if (msg.op === 'recommended') recommended(state.scene);
+    else if (msg.op === 'updateApp') app.apply();
+    else if (msg.op === 'checkApp') app.check(true);
   } else if (msg.t === 'file' && msg.data) {
     // a music file sent from the phone, reassembled from 1 MiB chunks by the link
     const bin = atob(msg.data), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -149,6 +159,7 @@ addEventListener('keydown', e => {
   else if (k === 'h') set('handPreview', !state.handPreview);
   else if (k === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
   else if (k === 'q') set('tier', cycle(TIERS, state.tier));
+  else if (k === 'u') app.ready ? app.apply() : app.check(true);
 });
 let stillTimer = 0;
 const moved = () => { document.body.classList.remove('still'); clearTimeout(stillTimer); stillTimer = setTimeout(() => document.body.classList.add('still'), 1000); };   // the cursor hides after 1 second of stillness
