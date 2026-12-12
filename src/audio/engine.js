@@ -21,6 +21,7 @@ export class AudioEngine {
   async unlock() {
     if (!this.ctx) {
       const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+      ctx.onstatechange = () => this.onChange();
       this.master = ctx.createGain(); this.master.gain.value = this.volume; this.master.connect(ctx.destination);
       this.musicBus = ctx.createGain(); this.musicBus.connect(this.master);
       this.tubeBus = ctx.createGain();
@@ -37,7 +38,6 @@ export class AudioEngine {
         this.node.port.postMessage(this.tubeCfg);
       } catch (err) { console.warn('Tube worklet failed to start', err); }
       this.ready = true;
-      ctx.onstatechange = () => this.onChange();
     }
     if (this.ctx.state !== 'running') { try { await this.ctx.resume(); } catch (e) {} }
     if (this.ctx.state === 'running') {

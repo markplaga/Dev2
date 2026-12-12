@@ -14,8 +14,19 @@ npm run build      # static site in dist/
 ```
 
 Open the TV page full screen on the computer connected to the TV (press **F**). The browser only
-starts audio after one key press or click on that computer, so press any key once. To skip that on a
-dedicated machine, allow sound for the site in the browser's site settings.
+starts audio after one key press or click on that computer. Commands from the phone don't count, because
+they arrive over the network. Until then the TV shows "Press any key or click here to turn on sound". The
+first key press only turns sound on and starts playback; it never toggles anything off. Tapping ▶ on
+the phone while sound is locked always means play, so you can't toggle it back off by retrying.
+
+To never need that key press on the TV computer, do one of these once:
+
+- **Chrome:** click the icon at the left of the address bar, open **Site settings**, and set **Sound**
+  to **Allow**. Or start Chrome with `--autoplay-policy=no-user-gesture-required`, for example
+  `chrome --kiosk --autoplay-policy=no-user-gesture-required https://markplaga.github.io/Dev2/`.
+- **Edge:** Settings, Cookies and site permissions, **Media autoplay**, set to **Allow**.
+- **Firefox:** the permissions icon in the address bar, **Autoplay**, set to **Allow Audio and Video**.
+- **Safari (Mac):** Settings for This Website, **Auto-Play**, set to **Allow All Auto-Play**.
 
 Open `remote.html` on a phone and type the six-digit code from the corner of the TV. A remote opened
 in another window of the same browser connects without the relay, which is handy for testing.

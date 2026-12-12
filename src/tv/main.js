@@ -12,7 +12,7 @@ import { SCENES, LAYOUTS, COLORS, TIERS, loadState, saveState, cycle, clamp } fr
 const state = loadState();
 const stage = new Stage(document.getElementById('tv'));
 const engine = new AudioEngine();
-const codeEl = document.getElementById('code');
+const codeEl = document.getElementById('code'), soundEl = document.getElementById('sound');
 let link = null, remotes = 0, phoneCam = false;
 let lastActive = performance.now(), idle = 1, loudGas = 1, length = state.tubeLength, sens = 1, galleryAt = performance.now();
 
@@ -46,7 +46,18 @@ engine.onHeights = msg => stage.feed(msg);
 engine.onChange = () => { if (state.playing !== engine.playing) { state.playing = engine.playing; saveState(state); } sync(); };
 stage.onSim = cfg => engine.configureTube(Object.assign({ length }, cfg));
 stage.onTier = () => sync();
-async function unlock() { const ok = await engine.unlock(); if (ok && !unlock.done) { unlock.done = true; applyAudio(); engine.configureTube(Object.assign({ length }, stage.simConfig(state))); } return ok; }
+async function unlock() { const ok = await engine.unlock(); if (ok && !unlock.done) { unlock.done = true; applyAudio(); engine.configureTube(Object.assign({ length }, stage.simConfig(state))); } showSound(); sync(); return ok; }
+// The browser holds sound back until a key press or click on this computer. Messages from the phone
+// arrive over the network and do not count, so the TV says so plainly instead of staying silent.
+function showSound() { soundEl.classList.toggle('on', !engine.running); if (engine.running) soundEl.classList.remove('ask'); }
+function askForKey() { if (engine.running) return; showSound(); soundEl.classList.remove('ask'); void soundEl.offsetWidth; soundEl.classList.add('ask'); }
+// A press or click that turns sound on does only that (plus starting playback), so pressing Space to
+// unlock cannot also toggle a tone the phone just started back off.
+function gestureUnlock() {
+  if (engine.running) { unlock(); return false; }
+  unlock().then(ok => { if (ok && !state.playing) set('playing', true); });
+  return true;
+}
 
 /* ---------- theremin ---------- */
 const theremin = new Theremin({
@@ -98,6 +109,11 @@ async function onRemote(msg) {
   if (msg.t === 'hands') { phoneAt = performance.now(); if (state.theremin && state.camera === 'phone') theremin.input(msg.hands); return; }
   if (msg.t === 'progress' || msg.t === 'relayError') return;
   wake(); unlock();
+  // While sound is locked, a Play or Pause from the phone means "play": flipping it off again would
+  // leave the tube silent once someone does press a key on the TV.
+  const locked = !engine.running;
+  if (locked && (msg.t === 'set' && msg.k === 'playing' || msg.t === 'cmd' && msg.op === 'toggle')) { askForKey(); set('playing', true); return; }
+  if (locked && msg.t === 'set' && msg.k === 'source') askForKey();
   if (msg.t === 'set') set(msg.k, msg.v);
   else if (msg.t === 'cmd') {
     if (msg.op === 'toggle') set('playing', !state.playing);
@@ -119,8 +135,9 @@ async function onRemote(msg) {
 /* ---------- keyboard, pointer, files dropped onto the computer ---------- */
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  wake(); unlock();
+  wake();
   const k = e.key.toLowerCase();
+  if (k === 'f') unlock(); else if (gestureUnlock()) { if (k === ' ') e.preventDefault(); return; }
   if (k === ' ') { e.preventDefault(); set('playing', !state.playing); }
   else if (k === 'arrowright') set('scene', cycle(SCENES, state.scene, 1));
   else if (k === 'arrowleft') set('scene', cycle(SCENES, state.scene, -1));
@@ -135,7 +152,9 @@ addEventListener('keydown', e => {
 });
 let stillTimer = 0;
 const moved = () => { document.body.classList.remove('still'); clearTimeout(stillTimer); stillTimer = setTimeout(() => document.body.classList.add('still'), 1000); };   // the cursor hides after 1 second of stillness
-addEventListener('pointermove', moved); addEventListener('pointerdown', () => { moved(); wake(); unlock(); }); moved();
+addEventListener('pointermove', moved); addEventListener('pointerdown', () => { moved(); wake(); gestureUnlock(); }); moved();
+// Browsers differ in which events count as the user's go-ahead for sound, so every likely one is tried.
+for (const ev of ['pointerup', 'mousedown', 'click', 'touchend']) addEventListener(ev, () => { if (!engine.running) unlock(); });
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', async e => {
   e.preventDefault(); wake(); await unlock();
@@ -180,6 +199,7 @@ function frame(now) {
   if (state.galleryMinutes > 0 && now - galleryAt > state.galleryMinutes * 60000) { galleryAt = now; recommended(cycle(SCENES, state.scene, 1)); }
   Object.assign(stage.x, { gas: state.gas * loudGas * idle, beat, bass, pitch, motion: state.cameraMotion });
   stage.frame(dt);
+  if ((frame.n = (frame.n || 0) + 1) % 30 === 0) showSound();
   preview.draw({ tracker, theremin, camera: state.camera, armed: state.theremin, audio: engine.running, phoneAt });
   // while the theremin is on, the remote's Theremin tab gets a fresh status every second
   if (state.theremin && remotes + local > 0 && now - handSyncAt > 1000) { handSyncAt = now; sync(); }
@@ -191,5 +211,6 @@ startLink();
 applyTheremin();
 if (state.theremin) theremin.arm();
 unlock();          // works at once where the browser allows autoplay; otherwise on the first key press
+showSound();
 requestAnimationFrame(frame);
 window.rubens = { state, stage, engine, set, theremin, get tracker() { return tracker; } };   // for the console and tests

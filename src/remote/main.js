@@ -113,10 +113,11 @@ function playSection() {
   out.push(h('div', { class: 'title' }, title));
   out.push(h('div', { class: 'row' },
     h('button', { 'aria-label': 'Previous', disabled: src !== 'files', onclick: () => send({ t: 'cmd', op: 'prev' }) }, '‹'),
-    h('button', { class: 'play', 'aria-label': S.playing ? 'Pause' : 'Play', onclick: () => set('playing', !S.playing) }, S.playing ? '❙❙' : '▶'),
+    // Until the TV computer has had a key press, nothing can sound there: show Play, and send "play".
+    h('button', { class: 'play', 'aria-label': S.playing && now.running !== false ? 'Pause' : 'Play', onclick: () => set('playing', now.running === false ? true : !S.playing) }, S.playing && now.running !== false ? '❙❙' : '▶'),
     h('button', { 'aria-label': 'Next', disabled: src !== 'files', onclick: () => send({ t: 'cmd', op: 'next' }) }, '›'),
     h('span', { class: 'grow' }), toggle('Shuffle', S.shuffle, v => set('shuffle', v))));
-  if (now.running === false) out.push(h('p', { class: 'note' }, 'Press any key on the TV computer once so the browser lets sound start.'));
+  if (now.running === false) out.push(h('p', { class: 'note' }, 'Sound is off on the TV until someone presses a key or clicks on the TV computer once. The browser does not let the phone start it. Tap ▶ here, then press any key on the TV.'));
   out.push(range('Volume', 'volume', 0, 1, 0.01, v => Math.round(v * 100) + '%'));
   out.push(h('h2', {}, 'Source'), seg(SOURCES, src, v => set('source', v)));
   if (src === 'tone') {
