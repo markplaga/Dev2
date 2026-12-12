@@ -39,13 +39,20 @@ export const DEFAULTS = {
   scene: 'noir', layout: 'hero', color: 'propane',
   source: 'tone', playing: false, volume: 0.8, shuffle: false,
   toneMode: 'tone', toneFreq: 107.5,
-  theremin: false, handPreview: false, voice: 'classic', rangeLow: 48, rangeOctaves: 3, snap: 'off', room: 'auto', lefty: false, camera: 'webcam',
+  theremin: false, handPreview: false, voice: 'classic', rangeLow: 48, rangeOctaves: 3, snap: 'tube', room: 'auto', lefty: false, camera: 'webcam',
   physics: 'pure', tubeLength: 2.4, gas: 1.0,
   tier: 'auto', galleryMinutes: 0, idleDim: true, cameraMotion: true
 };
 const KEY = 'rubens-state';
+// Bumped when a default changes in a way saved settings should pick up once.
+const STATE_VERSION = 2;
 export function loadState() {
-  try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return Object.assign({}, DEFAULTS); }
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+  // version 2: 'Tube resonances' became the theremin's default snap. A saved 'Off' was almost
+  // always just the old default, so it moves over once; any other choice is kept.
+  if ((saved.stateVersion || 1) < 2 && saved.snap === 'off') saved.snap = 'tube';
+  return Object.assign({}, DEFAULTS, saved, { stateVersion: STATE_VERSION });
 }
 export function saveState(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
 export const cycle = (list, id, dir = 1) => list[(list.findIndex(x => x.id === id) + dir + list.length) % list.length].id;

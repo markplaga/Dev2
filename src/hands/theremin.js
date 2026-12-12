@@ -7,7 +7,7 @@ export const RAISED = 0.66;        // a hand counts as raised above this height 
 export class Theremin {
   constructor({ set, fadeOut, gesture, songKey }) {
     this.out = { set, fadeOut, gesture, songKey };
-    this.opt = { rangeLow: 48, rangeOctaves: 3, snap: 'off', lefty: false, tubeF1: 53.75 };
+    this.opt = { rangeLow: 48, rangeOctaves: 3, snap: 'tube', lefty: false, tubeF1: 53.75 };
     this.active = false; this.hold = 0; this.fists = 0; this.gone = 0; this.lastT = 0;
     this.py = null; this.vy = null; this.sizeRef = 0; this.vol = 0.7; this.trail = []; this.cool = 0; this.freq = 0;
     this.muted = true; this.hands = []; this.right = null; this.left = null;   // what the hand preview draws
