@@ -23,7 +23,7 @@ To never need that key press on the TV computer, do one of these once:
 
 - **Chrome:** click the icon at the left of the address bar, open **Site settings**, and set **Sound**
   to **Allow**. Or start Chrome with `--autoplay-policy=no-user-gesture-required`, for example
-  `chrome --kiosk --autoplay-policy=no-user-gesture-required https://markplaga.github.io/Dev2/`.
+  `chrome --kiosk --autoplay-policy=no-user-gesture-required <address of the TV page>`.
 - **Edge:** Settings, Cookies and site permissions, **Media autoplay**, set to **Allow**.
 - **Firefox:** the permissions icon in the address bar, **Autoplay**, set to **Allow Audio and Video**.
 - **Safari (Mac):** Settings for This Website, **Auto-Play**, set to **Allow All Auto-Play**.
