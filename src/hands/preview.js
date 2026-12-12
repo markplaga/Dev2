@@ -78,7 +78,7 @@ export class HandPreview {
     else if (tr.status === 'camera') out.push(['Camera: waiting for permission. Click "Allow" on this computer.', warn]);
     else if (tr.status === 'camera-blocked' || tr.status === 'model-failed') out.push([tr.error, warn]);
     else if (tr.status === 'model') out.push(['Loading the hand model…']);
-    else out.push([`Camera: tracking at ${Math.round(tr.fps)} fps (${tr.where})`, ok]);
+    else out.push([`Camera: ${tr.cameraLabel || 'camera'}, tracking at ${Math.round(tr.fps)} fps (${tr.where})`, tr.cameraLabel === 'back camera' ? warn : ok]);
     // 2. what the theremin is doing
     const n = (th.hands || []).length;
     if (!th.active) {

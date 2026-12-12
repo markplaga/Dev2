@@ -84,7 +84,7 @@ function handStatus() {
   const th = theremin, n = th.hands.length;
   return {
     status: state.camera === 'phone' ? (performance.now() - phoneAt < 1000 ? 'tracking' : 'phone-waiting') : tracker ? tracker.status : 'off',
-    error: tracker ? tracker.error : '', fps: tracker ? Math.round(tracker.fps) : 0,
+    error: tracker ? tracker.error : '', cam: tracker ? tracker.cameraLabel || '' : '', fps: tracker ? Math.round(tracker.fps) : 0,
     hands: n, active: th.active, playing: th.active && !th.muted && !!th.freq, freq: Math.round(th.freq), vol: Math.round(th.vol * 100), audio: engine.running
   };
 }

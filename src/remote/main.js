@@ -98,10 +98,12 @@ function handStatusEl() {
   else if (t.status === 'model') text = 'Loading the hand model…';
   else if (t.status === 'phone-waiting') { text = 'Waiting for this phone: tap "Start hand tracking" below.'; bad = true; }
   else if (t.status !== 'tracking') text = 'Starting the camera…';
+  else if (t.cam === 'back camera') { text = 'The TV device opened its back camera, and no front camera was found.'; bad = true; }
   else if (!t.hands) { text = 'Camera is on, but no hands are seen. Step closer and face your palms to the camera.'; bad = true; }
   else if (!t.active) text = `${t.hands} hand${t.hands > 1 ? 's' : ''} seen. Raise both hands and hold for a second to start.`;
   else if (t.playing) text = `Playing ${t.freq} Hz at ${t.vol}% volume.`;
   else text = `${t.hands} hand${t.hands > 1 ? 's' : ''} seen. Bring in your right hand for pitch.`;
+  if (t && t.status === 'tracking' && t.cam === 'front camera' && S.camera === 'webcam') text = 'Using the front camera. ' + text;
   if (t && S.theremin && !t.audio) { text += ' Sound is blocked: tap the screen of the phone you are casting from, or press a key on the TV computer.'; bad = true; }
   return h('p', { id: 'hand-status', class: 'note', style: 'margin-top:10px;' + (bad ? 'color:#ff9b7a' : '') }, text);
 }
@@ -157,8 +159,8 @@ function thereminSection() {
     handStatusEl(),
     h('div', { class: 'row', style: 'margin-top:12px' }, toggle(S.handPreview ? 'Hand preview on TV: on' : 'Hand preview on TV: off', S.handPreview, v => set('handPreview', v))),
     h('p', { class: 'note' }, 'Shows what the camera sees, which hand plays pitch and which plays volume, and what is going wrong. H on the TV keyboard does the same.'),
-    select('Camera', [{ id: 'webcam', name: 'Webcam on the TV computer' }, { id: 'phone', name: 'This phone, on a stand' }], S.camera, v => { set('camera', v); if (v !== 'phone') stopCamera(); })];
-  if (S.camera === 'phone') out.push(h('button', { style: 'margin-top:10px', class: tracker ? 'on' : '', onclick: () => tracker ? stopCamera() : startCamera() }, tracker ? 'Tracking hands with this phone. Tap to stop.' : 'Start hand tracking on this phone'),
+    select('Camera', [{ id: 'webcam', name: 'Front camera of the TV device (the phone you cast from, or the computer)' }, { id: 'phone', name: 'Front camera of this phone, on a stand' }], S.camera, v => { set('camera', v); if (v !== 'phone') stopCamera(); })];
+  if (S.camera === 'phone') out.push(h('button', { style: 'margin-top:10px', class: tracker ? 'on' : '', onclick: () => tracker ? stopCamera() : startCamera() }, tracker ? `Tracking hands with this phone's ${tracker.cameraLabel || 'front camera'}. Tap to stop.` : 'Start hand tracking on this phone'),
     h('p', { class: 'note' }, 'Only hand positions are sent, never video. The trip through the relay adds some delay.'));
   out.push(select('Voice', VOICES, S.voice, v => set('voice', v)), select('Lowest note', low, S.rangeLow, v => set('rangeLow', +v)), select('Range', oct, S.rangeOctaves, v => set('rangeOctaves', +v)),
     select('Scale snap', SNAPS, S.snap, v => set('snap', v)), select('Reverb room', ROOMS, S.room, v => set('room', v)));
@@ -216,7 +218,7 @@ async function startCamera() {
   let last = 0;
   tracker = new HandTracker(hands => { const t = performance.now(); if (t - last < 33) return; last = t; send({ t: 'hands', hands }); });   // 30 a second, inside the relay's limit
   render();
-  try { await tracker.start(); } catch (e) { tracker = null; render(); }
+  try { await tracker.start(); render(); } catch (e) { tracker = null; render(); }
 }
 function stopCamera() { if (tracker) { tracker.stop(); tracker = null; render(); } }
 

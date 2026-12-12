@@ -4,6 +4,37 @@
    or 'camera-blocked' / 'model-failed' with the reason in error. */
 import { summarize, WASM_URL, MODEL_URL } from './summary.js';
 
+/* The front (selfie) camera, for certain. A plain facingMode is only a preference, and many phones
+   hand over the back camera anyway, especially when a size is asked for too. So: ask for it as a
+   requirement, check what arrived, and if it is still not the front camera, pick it by name. */
+const SIZE = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+const isFront = track => {
+  const st = track.getSettings ? track.getSettings() : {};
+  if (st.facingMode) return st.facingMode === 'user';
+  return /front|user|face|selfie|facetime/i.test(track.label || '') ? true : /back|rear|environment/i.test(track.label || '') ? false : null;
+};
+const stop = s => s && s.getTracks().forEach(t => t.stop());
+async function openCamera(facing) {
+  const gum = video => navigator.mediaDevices.getUserMedia({ video, audio: false });
+  if (facing !== 'user') return gum(Object.assign({ facingMode: facing }, SIZE));
+  let s = null;
+  try { s = await gum(Object.assign({ facingMode: { exact: 'user' } }, SIZE)); }
+  catch (err) { if (err && err.name === 'NotAllowedError') throw err; }
+  if (!s) s = await gum(Object.assign({ facingMode: 'user' }, SIZE));      // computers' webcams often report no facing
+  const track = s.getVideoTracks()[0];
+  if (isFront(track) !== false) return s;
+  // A back camera arrived: find the front one among the cameras (labels are readable now permission is granted).
+  const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId !== (track.getSettings().deviceId || ''));
+  const front = cams.find(d => /front|user|face|selfie|facetime/i.test(d.label)) || cams.find(d => !/back|rear|environment/i.test(d.label));
+  if (!front) return s;
+  stop(s);
+  return gum(Object.assign({ deviceId: { exact: front.deviceId } }, SIZE));
+}
+const describe = stream => {
+  const t = stream.getVideoTracks()[0], f = t ? isFront(t) : null;
+  return f === true ? 'front camera' : f === false ? 'back camera' : 'camera';
+};
+
 export class HandTracker {
   constructor(onHands, { facing = 'user', onStatus = () => {} } = {}) {
     this.onHands = onHands; this.facing = facing; this.onStatus = onStatus;
@@ -14,7 +45,8 @@ export class HandTracker {
     if (this.running) return true;
     this.running = true; this._set('camera');
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 }, facingMode: this.facing }, audio: false });
+      this.stream = await openCamera(this.facing);
+      this.cameraLabel = describe(this.stream);
     } catch (err) {
       this.running = false;
       this._set('camera-blocked', err && err.name === 'NotAllowedError' ? 'The camera was not allowed. Allow it in the browser on this computer.' : err && err.name === 'NotFoundError' ? 'No camera was found on this computer.' : String(err && err.message || err));
