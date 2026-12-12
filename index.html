@@ -24,6 +24,14 @@
   .update-bar button { font: inherit; color: #1a0f05; background: #ff9a3c; border: 0; border-radius: 99px; padding: 0.7vh 1.6vh; cursor: pointer; }
   .update-bar button.ghost { background: none; color: inherit; border: 1px solid rgba(255, 244, 230, 0.35); }
   body.still .update-bar, body.still .update-bar * { cursor: none; }
+  /* The Remote button: shown for a few seconds after the screen is touched (or the mouse moves). */
+  #remoteBtn { position: fixed; right: 5vw; top: 5vh; z-index: 6; display: flex; align-items: center; gap: 0.8vh; padding: 1.2vh 2.2vh; border-radius: 99px; border: 1px solid rgba(255, 154, 60, 0.7); background: rgba(0, 0, 0, 0.6); color: rgba(255, 244, 230, 0.95); font: 500 2vh/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.03em; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.4s ease; -webkit-tap-highlight-color: transparent; }
+  #remoteBtn.on { opacity: 1; pointer-events: auto; }
+  @media (pointer: coarse) { #remoteBtn { font-size: 16px; padding: 12px 20px; } }
+  /* The remote, as a panel over the flames: they keep running beside or behind it. */
+  #remotePanel { position: fixed; top: 0; right: 0; width: min(460px, 100vw); height: 100vh; height: 100dvh; z-index: 7; border: 0; border-left: 1px solid #2a2520; background: #0a0908; box-shadow: -20px 0 60px rgba(0, 0, 0, 0.6); transform: translateX(105%); transition: transform 0.3s ease; }
+  #remotePanel.on { transform: none; }
+  body.panel, body.panel * { cursor: auto !important; }
   #sound { position: fixed; left: 50%; bottom: 9vh; transform: translateX(-50%); padding: 1.2vh 2.4vh; border-radius: 99px; background: rgba(0, 0, 0, 0.55); font: 400 2.2vh/1.3 ui-sans-serif, system-ui, "Helvetica Neue", sans-serif; color: rgba(255, 244, 230, 0.9); opacity: 0; transition: opacity 0.6s ease; user-select: none; pointer-events: none; white-space: nowrap; }
   #sound.on { opacity: 1; }
   #sound.ask { animation: ask 1s ease 3; }
@@ -33,6 +41,7 @@
 <body>
 <canvas id="tv"></canvas>
 <div id="code" aria-label="Pairing code"></div>
+<button id="remoteBtn" aria-label="Open the remote">☰ Remote</button>
 <div id="ver" aria-label="App version"></div>
 <div id="sound" role="status">Press any key or click here to turn on sound</div>
 <script type="module" src="/src/tv/main.js"></script>

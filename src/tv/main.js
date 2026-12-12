@@ -159,6 +159,8 @@ addEventListener('keydown', e => {
   else if (k === 'h') set('handPreview', !state.handPreview);
   else if (k === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
   else if (k === 'q') set('tier', cycle(TIERS, state.tier));
+  else if (k === 'r') panel ? closeRemote() : openRemote();
+  else if (k === 'escape' && panel) closeRemote();
   else if (k === 'u') app.ready ? app.apply() : app.check(true);
 });
 let stillTimer = 0;
@@ -176,6 +178,32 @@ async function keepAwake() {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); if (!engine.running) unlock(); } });
 addEventListener('pageshow', () => { if (!engine.running) unlock(); });
+/* ---------- the remote, inside this app ---------- */
+// The screen showing the flames is seldom touched; when it is, a Remote button appears for a few
+// seconds. It opens the remote as a panel over the flames (not a new page, so the flames and the
+// music keep going); it connects to this page directly, without the relay.
+const remoteBtn = document.getElementById('remoteBtn');
+let remoteBtnTimer = 0, panel = null;
+function offerRemote() { if (panel) return; remoteBtn.classList.add('on'); clearTimeout(remoteBtnTimer); remoteBtnTimer = setTimeout(() => remoteBtn.classList.remove('on'), 5000); }
+function openRemote() {
+  remoteBtn.classList.remove('on');
+  if (panel) return;
+  panel = document.createElement('iframe'); panel.id = 'remotePanel'; panel.title = 'Remote';
+  panel.src = 'remote.html?embedded=1&code=' + code;
+  document.body.append(panel); document.body.classList.add('panel');
+  requestAnimationFrame(() => requestAnimationFrame(() => panel && panel.classList.add('on')));
+}
+function closeRemote() {
+  if (!panel) return;
+  const p = panel; panel = null; p.classList.remove('on'); document.body.classList.remove('panel');
+  setTimeout(() => p.remove(), 320);     // removing it says goodbye to this page, so the pairing code returns
+  local = 0; showCode();
+}
+remoteBtn.addEventListener('click', e => { e.stopPropagation(); openRemote(); });
+addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.t === 'closeRemote') closeRemote(); });
+addEventListener('pointerdown', e => { if (e.target !== remoteBtn && !panel) offerRemote(); });
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !panel) offerRemote(); });
+
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', async e => {
   e.preventDefault(); wake(); await unlock();

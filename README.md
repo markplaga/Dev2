@@ -68,12 +68,22 @@ Files: `src/pwa/sw.js` (the service worker, from Lasersmith), `src/pwa/update.js
 checks), `tools/pwa-plugin.js` (stamps the release into both pages, `sw.js` and `version.json`),
 `public/*.webmanifest`, and `public/icons/` (drawn by `npm run icons`, `tools/make-icons.mjs`).
 
+### One app for both
+
+The flame screen is seldom touched, so it shows no controls. Touch it (or move the mouse) and a
+**☰ Remote** button appears for 5 seconds (or press **R**). It opens the remote as a panel over the
+flames, inside the same app: the flames and the music keep going, and the panel talks to the page
+directly, without the relay. **‹ Back to the flames** (or Esc) closes it.
+
+A remote opened on its own (the Rubens Remote app, or `remote.html`) has **Show the flames on this
+device ›**, which turns that device into the flame screen.
+
 ## Controls
 
 | Where | What |
 | --- | --- |
 | Phone remote | Now playing, Scene, Theremin, Physics, Display |
-| Keyboard | Space play/pause · ←/→ scene · ↑/↓ gas flow · L layout · C flame color · T theremin · H hand preview · F full screen · Q quality tier · U update the app |
+| Keyboard | Space play/pause · ←/→ scene · ↑/↓ gas flow · L layout · C flame color · T theremin · H hand preview · F full screen · Q quality tier · R remote panel · U update the app |
 | Hands (theremin on) | Both hands raised for 1 s: start · open-palm swipe: previous/next scene · two fists for 1 s: stop |
 | Drag and drop | Drop MP3, AAC, FLAC or WAV files on the TV page to queue them |
 

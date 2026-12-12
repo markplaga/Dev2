@@ -10,6 +10,8 @@ const KEY = 'rubens-remote-code';
 let lastKey = '';
 let link = null, code = '', S = null, now = {}, info = {}, relay = 'connecting', hostGone = false, tab = 'play', upload = null, tracker = null;
 try { code = localStorage.getItem(KEY) || ''; } catch (e) {}
+// Opened as the panel over the flames (the TV page's Remote button) or on its own.
+const EMBEDDED = window.parent !== window || new URLSearchParams(location.search).has('embedded');
 const qCode = new URLSearchParams(location.search).get('code'); if (/^\d{6}$/.test(qCode || '')) code = qCode;
 
 const h = (tag, attrs = {}, ...kids) => {
@@ -42,7 +44,7 @@ function connect(c) {
   if (link) link.close();
   link = Link(code, 'remote', onMessage, st => {
     relay = st;
-    if (st === 'relay') { try { localStorage.setItem(KEY, code); } catch (e) {} flush(); send({ t: 'hello' }); }
+    if (st === 'relay') { try { if (!EMBEDDED) localStorage.setItem(KEY, code); } catch (e) {} flush(); send({ t: 'hello' }); }
     if (st === 'nohost' && !S) { link.close(); link = null; pairing('No TV is showing that code right now.'); return; }
     renderStatus();
   });
@@ -63,13 +65,24 @@ function onMessage(m) {
 }
 function pairing(msg) {
   app.replaceChildren(h('div', { class: 'pair' },
-    h('h1', {}, 'Rubens Tube'),
+    switchBtn(), h('h1', {}, 'Rubens Tube'),
     h('p', {}, msg || 'Enter the six-digit code shown in the corner of the TV.'),
     h('form', { onsubmit: e => { e.preventDefault(); const v = e.target.elements.code.value.replace(/\D/g, ''); if (v.length === 6) connect(v); } },
       h('input', { name: 'code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 7, placeholder: '000 000', 'aria-label': 'Pairing code', value: code }),
-      h('button', { type: 'submit' }, 'Connect'))));
+      h('button', { type: 'submit' }, 'Connect')),
+    EMBEDDED ? null : h('p', { style: 'margin-top:26px' }, 'Or make this device the TV: ', h('a', { href: 'index.html', style: 'color:var(--fire2)' }, 'show the flames here'), '.')));
   document.querySelector('nav')?.remove();
 }
+
+/* ---------- between the remote and the flames ---------- */
+// As the panel over the flames: close the panel; the flames never stopped. On its own: this device
+// becomes the TV (in the installed app it stays in the same app window).
+function switchBtn() {
+  return EMBEDDED
+    ? h('button', { class: 'switch', onclick: () => parent.postMessage({ t: 'closeRemote' }, location.origin) }, '‹ Back to the flames')
+    : h('a', { class: 'switch', href: 'index.html', onclick: () => { if (link) { send({ t: 'bye' }); link.close(); link = null; } } }, 'Show the flames on this device ›');
+}
+addEventListener('keydown', e => { if (EMBEDDED && e.key === 'Escape') parent.postMessage({ t: 'closeRemote' }, location.origin); });
 
 /* ---------- pieces ---------- */
 const seg = (list, cur, pick) => h('div', { class: 'seg' }, list.map(o => h('button', { class: o.id === cur ? 'on' : '', 'aria-pressed': o.id === cur, onclick: () => pick(o.id) }, o.name)));
@@ -190,7 +203,8 @@ function displaySection() {
     h('h2', {}, 'This remote'), h('button', { onclick: () => { try { localStorage.removeItem(KEY); } catch (e) {} if (link) { send({ t: 'bye' }); link.close(); link = null; } S = null; code = ''; pairing(); } }, 'Pair with a different TV')];
 }
 /* ---------- installed app: versions and updates (src/pwa/) ---------- */
-const pwaApp = initUpdates({ name: 'Rubens Remote', busy: () => !!upload, onChange: () => { if (tab === 'display' && !dragging) render(); } });
+// The panel over the flames shares the TV page's app, which already checks for updates.
+const pwaApp = EMBEDDED ? { version: __APP_VERSION__, supported: false, ready: null, status: 'part of the Rubens Tube app' } : initUpdates({ name: 'Rubens Remote', busy: () => !!upload, onChange: () => { if (tab === 'display' && !dragging) render(); } });
 function appSection() {
   const tv = info.app, out = [h('h2', {}, 'App version')];
   // The TV page: nobody sits at the TV, so its update is started from here.
@@ -209,15 +223,15 @@ const TABS = [['play', 'Playing', playSection], ['scene', 'Scene', sceneSection]
 
 function renderStatus() {
   const el = document.querySelector('.status'); if (!el) return;
-  const up = S && !hostGone && relay === 'relay';
+  const up = S && !hostGone && (relay === 'relay' || EMBEDDED);     // the panel talks to its page directly, never through the relay
   el.className = 'status' + (up ? ' on' : '');
-  el.lastChild.textContent = !S ? 'Looking for the TV…' : hostGone ? 'The TV went away. Waiting for it…' : up ? `Connected · ${code.slice(0, 3)} ${code.slice(3)}` : 'Reconnecting… changes will be sent when it’s back';
+  el.lastChild.textContent = !S ? 'Looking for the TV…' : hostGone ? 'The TV went away. Waiting for it…' : up ? (EMBEDDED ? 'Connected · this screen' : `Connected · ${code.slice(0, 3)} ${code.slice(3)}`) : 'Reconnecting… changes will be sent when it’s back';
 }
 function render() {
   if (!code) return pairing();
   const y = scrollY;
   const body = S ? TABS.find(t => t[0] === tab)[2]() : [h('p', {}, 'The free relay can take a few seconds to wake up.'), h('button', { style: 'margin-top:20px', onclick: () => { if (link) link.close(); link = null; pairing(); } }, 'Enter a different code')];
-  app.replaceChildren(h('h1', {}, 'Rubens Tube'), h('div', { class: 'status' }, h('i'), h('span', {}, '')), ...body.flat());
+  app.replaceChildren(switchBtn(), h('h1', {}, 'Rubens Tube'), h('div', { class: 'status' }, h('i'), h('span', {}, '')), ...body.flat());
   renderStatus();
   let nav = document.querySelector('nav'); if (!nav) { nav = h('nav', { 'aria-label': 'Sections' }); document.body.append(nav); }
   nav.replaceChildren(...TABS.map(([id, name]) => h('button', { class: id === tab ? 'on' : '', 'aria-current': id === tab ? 'page' : null, onclick: () => { tab = id; render(); scrollTo(0, 0); } }, name)));
