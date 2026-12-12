@@ -7,7 +7,7 @@ export const RAISED = 0.66;        // a hand counts as raised above this height 
 export class Theremin {
   constructor({ set, fadeOut, gesture, songKey }) {
     this.out = { set, fadeOut, gesture, songKey };
-    this.opt = { rangeLow: 48, rangeOctaves: 3, snap: 'off', lefty: false };
+    this.opt = { rangeLow: 48, rangeOctaves: 3, snap: 'off', lefty: false, tubeF1: 53.75 };
     this.active = false; this.hold = 0; this.fists = 0; this.gone = 0; this.lastT = 0;
     this.py = null; this.vy = null; this.sizeRef = 0; this.vol = 0.7; this.trail = []; this.cool = 0; this.freq = 0;
     this.muted = true; this.hands = []; this.right = null; this.left = null;   // what the hand preview draws
@@ -59,6 +59,14 @@ export class Theremin {
   }
   _snap(midi) {
     const s = this.opt.snap; if (s === 'off') return midi;
+    if (s === 'tube') {
+      // The tube only makes big standing waves when the note sits on one of its resonances, the
+      // multiples of its lowest one (C / 2L). Between them the flames barely move. So lock onto the
+      // nearest resonance and hold it there almost exactly: it is a narrow target.
+      const f1 = this.opt.tubeF1, f = 440 * Math.pow(2, (midi - 69) / 12);
+      const best = 69 + 12 * Math.log2(Math.max(1, Math.round(f / f1)) * f1 / 440);
+      return best + (midi - best) * 0.02;
+    }
     let scale = SCALES[s] || SCALES.chromatic, root = 0;
     if (s === 'songkey') { const k = this.out.songKey(); root = k.tonic; scale = k.minor ? SCALES.minor : SCALES.major; }
     let best = midi, bd = 99;

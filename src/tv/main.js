@@ -207,6 +207,7 @@ function frame(now) {
   idle += ((asleep ? 0.14 : 1) - idle) * Math.min(1, dt / (asleep ? 12 : 1.2));
   // gallery mode rotates through the scenes
   if (state.galleryMinutes > 0 && now - galleryAt > state.galleryMinutes * 60000) { galleryAt = now; recommended(cycle(SCENES, state.scene, 1)); }
+  theremin.opt.tubeF1 = C_GAS / (2 * length);      // follows the tube length, also as Expressive mode retunes it
   Object.assign(stage.x, { gas: state.gas * loudGas * idle, beat, bass, pitch, motion: state.cameraMotion });
   stage.frame(dt);
   if ((frame.n = (frame.n || 0) + 1) % 30 === 0) showSound();

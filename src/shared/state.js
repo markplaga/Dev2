@@ -28,7 +28,8 @@ export const VOICES = [
 ];
 export const SNAPS = [
   { id: 'off', name: 'Off' }, { id: 'chromatic', name: 'Chromatic' }, { id: 'major', name: 'Major' },
-  { id: 'pentatonic', name: 'Minor pentatonic' }, { id: 'songkey', name: 'Song key' }
+  { id: 'pentatonic', name: 'Minor pentatonic' }, { id: 'songkey', name: 'Song key' },
+  { id: 'tube', name: 'Tube resonances (biggest flames)' }
 ];
 export const ROOMS = [{ id: 'auto', name: 'Match the scene' }, { id: 'hall', name: 'Concert hall' }, { id: 'chapel', name: 'Stone chapel' }, { id: 'wood', name: 'Wooden room' }];
 export const TIERS = [{ id: 'auto', name: 'Automatic' }, { id: 'cinema', name: 'Cinema' }, { id: 'high', name: 'High' }, { id: 'standard', name: 'Standard' }, { id: 'tv', name: 'TV browser' }];

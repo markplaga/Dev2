@@ -167,7 +167,11 @@ function thereminSection() {
   if (S.camera === 'phone') out.push(h('button', { style: 'margin-top:10px', class: tracker ? 'on' : '', onclick: () => tracker ? stopCamera() : startCamera() }, tracker ? `Tracking hands with this phone's ${tracker.cameraLabel || 'front camera'}. Tap to stop.` : 'Start hand tracking on this phone'),
     h('p', { class: 'note' }, 'Only hand positions are sent, never video. The trip through the relay adds some delay.'));
   out.push(select('Voice', VOICES, S.voice, v => set('voice', v)), select('Lowest note', low, S.rangeLow, v => set('rangeLow', +v)), select('Range', oct, S.rangeOctaves, v => set('rangeOctaves', +v)),
-    select('Scale snap', SNAPS, S.snap, v => set('snap', v)), select('Reverb room', ROOMS, S.room, v => set('room', v)));
+    select('Scale snap', SNAPS, S.snap, v => set('snap', v)),
+    h('p', { class: 'note' }, S.snap === 'tube'
+      ? 'The pitch steps from one tube resonance to the next, so every note makes a full standing wave. Moving your pitch hand slowly up and down walks through them: 2 peaks, 3 peaks, 4 peaks…'
+      : 'The flames only dance hard when the note hits one of the tube\'s resonances. For the biggest reaction, choose "Tube resonances" here, and keep your volume hand high.'),
+    select('Reverb room', ROOMS, S.room, v => set('room', v)));
   return out;
 }
 function physicsSection() {
