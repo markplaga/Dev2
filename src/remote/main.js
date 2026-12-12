@@ -102,7 +102,7 @@ function handStatusEl() {
   else if (!t.active) text = `${t.hands} hand${t.hands > 1 ? 's' : ''} seen. Raise both hands and hold for a second to start.`;
   else if (t.playing) text = `Playing ${t.freq} Hz at ${t.vol}% volume.`;
   else text = `${t.hands} hand${t.hands > 1 ? 's' : ''} seen. Bring in your right hand for pitch.`;
-  if (t && S.theremin && !t.audio) { text += ' Sound is blocked: press any key on the TV computer.'; bad = true; }
+  if (t && S.theremin && !t.audio) { text += ' Sound is blocked: tap the screen of the phone you are casting from, or press a key on the TV computer.'; bad = true; }
   return h('p', { id: 'hand-status', class: 'note', style: 'margin-top:10px;' + (bad ? 'color:#ff9b7a' : '') }, text);
 }
 
@@ -117,7 +117,7 @@ function playSection() {
     h('button', { class: 'play', 'aria-label': S.playing && now.running !== false ? 'Pause' : 'Play', onclick: () => set('playing', now.running === false ? true : !S.playing) }, S.playing && now.running !== false ? '❙❙' : '▶'),
     h('button', { 'aria-label': 'Next', disabled: src !== 'files', onclick: () => send({ t: 'cmd', op: 'next' }) }, '›'),
     h('span', { class: 'grow' }), toggle('Shuffle', S.shuffle, v => set('shuffle', v))));
-  if (now.running === false) out.push(h('p', { class: 'note' }, 'Sound is off on the TV until someone presses a key or clicks on the TV computer once. The browser does not let the phone start it. Tap ▶ here, then press any key on the TV.'));
+  if (now.running === false) out.push(h('p', { class: 'note' }, 'Sound is off on the TV. Browsers only start sound after a tap on the device that runs the tube page: tap the screen of the phone you are casting from (or press a key on a computer). This remote cannot start it. Tap ▶ here, then tap that screen once.'));
   out.push(range('Volume', 'volume', 0, 1, 0.01, v => Math.round(v * 100) + '%'));
   out.push(h('h2', {}, 'Source'), seg(SOURCES, src, v => set('source', v)));
   if (src === 'tone') {

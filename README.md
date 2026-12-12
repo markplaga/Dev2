@@ -19,6 +19,14 @@ they arrive over the network. Until then the TV shows "Press any key or click he
 first key press only turns sound on and starts playback; it never toggles anything off. Tapping ▶ on
 the phone while sound is locked always means play, so you can't toggle it back off by retrying.
 
+**Casting from a phone.** When you cast or mirror a phone's screen to the TV, the tube page runs on
+that phone, so the go-ahead for sound is a tap on that phone's screen, not on the remote. The TV shows
+"Tap the screen to turn on sound" until then. While the page is open it keeps the phone's screen awake,
+because a sleeping screen stops the sound and usually the cast. If casting or another app interrupts
+the sound, the page starts it again by itself. On an iPhone it plays even with the silent switch on
+(iOS 17 and later; on older iOS, turn the silent switch off). Use a second phone as the remote: switching
+apps on the casting phone would put the remote on the TV instead of the tube.
+
 To never need that key press on the TV computer, do one of these once:
 
 - **Chrome:** click the icon at the left of the address bar, open **Site settings**, and set **Sound**

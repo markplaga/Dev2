@@ -154,7 +154,17 @@ let stillTimer = 0;
 const moved = () => { document.body.classList.remove('still'); clearTimeout(stillTimer); stillTimer = setTimeout(() => document.body.classList.add('still'), 1000); };   // the cursor hides after 1 second of stillness
 addEventListener('pointermove', moved); addEventListener('pointerdown', () => { moved(); wake(); gestureUnlock(); }); moved();
 // Browsers differ in which events count as the user's go-ahead for sound, so every likely one is tried.
-for (const ev of ['pointerup', 'mousedown', 'click', 'touchend']) addEventListener(ev, () => { if (!engine.running) unlock(); });
+// iPhone Safari only counts the end of a tap (touchend or click), so each of these gets the same treatment.
+for (const ev of ['pointerup', 'mousedown', 'click', 'touchend']) addEventListener(ev, () => { if (!engine.running) gestureUnlock(); });
+// When the page is shown on a TV by casting or mirroring a phone, the page runs on the phone. If the
+// phone's screen sleeps, the browser stops the sound and the cast often ends, so keep the screen awake.
+let wakeLock = null;
+async function keepAwake() {
+  if (document.visibilityState !== 'visible' || wakeLock || !navigator.wakeLock) return;
+  try { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); if (!engine.running) unlock(); } });
+addEventListener('pageshow', () => { if (!engine.running) unlock(); });
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', async e => {
   e.preventDefault(); wake(); await unlock();
@@ -210,7 +220,9 @@ stage.setTier(state.tier);
 startLink();
 applyTheremin();
 if (state.theremin) theremin.arm();
-unlock();          // works at once where the browser allows autoplay; otherwise on the first key press
+unlock();          // works at once where the browser allows autoplay; otherwise on the first key press or tap
+keepAwake(); addEventListener('pointerdown', keepAwake);
+if (matchMedia('(pointer: coarse)').matches) soundEl.textContent = 'Tap the screen to turn on sound';
 showSound();
 requestAnimationFrame(frame);
 window.rubens = { state, stage, engine, set, theremin, get tracker() { return tracker; } };   // for the console and tests

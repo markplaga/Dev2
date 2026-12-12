@@ -20,8 +20,17 @@ export class AudioEngine {
   // The browser only starts audio after a key press or click on the TV computer (or with autoplay allowed).
   async unlock() {
     if (!this.ctx) {
+      // On an iPhone, web sound is silent while the ring/silent switch is set to silent unless the page
+      // says it is media playback (Safari 17 and later).
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
       const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
-      ctx.onstatechange = () => this.onChange();
+      // Phones stop the sound when casting starts, a call or another app takes the audio, or the screen
+      // sleeps. Once sound has run, the browser lets the page start it again without a new tap, so try.
+      ctx.onstatechange = () => {
+        if (ctx.state === 'running') this.wasRunning = true;
+        else if (this.wasRunning && ctx.state !== 'closed') setTimeout(() => { if (ctx.state !== 'running') ctx.resume().catch(() => {}); }, 400);
+        this.onChange();
+      };
       this.master = ctx.createGain(); this.master.gain.value = this.volume; this.master.connect(ctx.destination);
       this.musicBus = ctx.createGain(); this.musicBus.connect(this.master);
       this.tubeBus = ctx.createGain();
