@@ -46,6 +46,8 @@ input[type=range]::-moz-range-track { height: 3px; background: var(--line); } in
 .update-bar button { min-height: 40px; padding: 8px 14px; border-color: var(--fire); color: var(--fire2); }
 .update-bar button.ghost { border-color: var(--line); color: var(--text); }
 .status.hide { display: none; }
+.switcher { margin: 0 0 6px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.switcher .seg { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
 .switch { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 14px; margin: 0 0 18px; border: 1px solid var(--fire); border-radius: 99px; color: var(--fire2); text-decoration: none; font: 500 14px/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.02em; background: rgba(255, 154, 60, 0.07); }
 select { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 13px 14px; min-height: 48px; }
 .play { width: 76px; height: 76px; border-radius: 50%; font-size: 26px; border-color: var(--fire); color: var(--fire2); padding: 0; }

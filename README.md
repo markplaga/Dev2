@@ -76,6 +76,12 @@ has: play, sources, scenes, theremin, physics and display. It opens over the fla
 the music keep going, and tapping ▶ in it starts the sound. **✕ Close menu** (or Esc) closes it. Its
 Display tab shows the address and code for adding a phone as the remote.
 
+**Controlling another screen.** The top of the menu says which screen it controls: **This screen**, a
+remembered **Screen 123 456**, or **+ Another screen** (enter the code shown at the top of the other
+screen's menu). Switching takes one tap either way, and this screen's flames keep going while its menu
+controls another one. The last three other screens are remembered; a code no screen answers to is
+dropped with a note saying so.
+
 A remote opened on its own (the Rubens Remote app, or `remote.html`) has **Show the flames on this
 device ›**, which turns that device into the flame screen.
 
