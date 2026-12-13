@@ -3,11 +3,11 @@
 // the cache namespace, the shell list (filled in by the build, because Vite renames files on every
 // build), two pages (the TV page and the remote) instead of one, and the release stamped by the build.
 // PWA-UPDATE-SYSTEM v2 notes:
-// - One cache per release, named pwa::markplaga/Dev2::<release>.
-//   Cache Storage is origin-wide, so only caches under that exact
-//   namespace are ever deleted, and only in activate, and only when
-//   they are not the current release's cache. This worker never
-//   deletes any other cache.
+// - One cache per release, named pwa::markplaga/Rubens-Tube::<release>.
+//   Cache Storage is origin-wide, so only this app's caches are ever
+//   deleted, and only in activate: previous releases under the current
+//   namespace, plus leftovers from the pre-rename namespace
+//   pwa::markplaga/Dev2::. This worker never deletes any other cache.
 // - Version-consistent shell: a navigation is served from this
 //   release's own cache; the network is only a fallback and its
 //   response is never written into this cache, so a new index.html
@@ -20,8 +20,11 @@
 // - localStorage / IndexedDB / saved settings and music are never touched.
 const RELEASE = '__RELEASE__';
 const DISPLAY_VERSION = '__DISPLAY_VERSION__';
-const NAMESPACE = 'pwa::markplaga/Dev2::';
+const NAMESPACE = 'pwa::markplaga/Rubens-Tube::';
 const CACHE = NAMESPACE + RELEASE;
+// Caches written before the repository was renamed. They share this
+// origin, so a namespace change would otherwise leave them forever.
+const RETIRED_NAMESPACES = ['pwa::markplaga/Dev2::'];
 // The two pages; each must contain this release's ID (see install).
 const PAGES = ['index.html', 'remote.html'];
 // Every file of the build, written in by the build (tools/pwa-plugin.js).
@@ -67,12 +70,12 @@ self.addEventListener('message', e => {
 });
 
 self.addEventListener('activate', e => {
-  // Delete ONLY caches under this app's exact namespace that are not
-  // the current release. Legacy caches outside the namespace are
-  // retained on purpose (see header comment).
+  // Delete previous releases of this app, including caches from before
+  // the repo rename. Other apps on this origin are left alone (see header).
+  const retired = k => RETIRED_NAMESPACES.some(ns => k.startsWith(ns));
   e.waitUntil(caches.keys()
     .then(keys => Promise.all(keys
-      .filter(k => k.startsWith(NAMESPACE) && k !== CACHE)
+      .filter(k => (k.startsWith(NAMESPACE) && k !== CACHE) || retired(k))
       .map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
