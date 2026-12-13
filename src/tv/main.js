@@ -62,8 +62,8 @@ function gestureUnlock() {
 
 /* ---------- theremin ---------- */
 const theremin = new Theremin({
-  set: (f, v) => engine.theremin && engine.theremin.set(f, v),
-  fadeOut: () => engine.theremin && engine.theremin.fadeOut(),
+  set: (f, v) => { if (engine.theremin) engine.theremin.set(f, v); mirrorNote(f, v); },
+  fadeOut: () => { if (engine.theremin) engine.theremin.fadeOut(); mirrorNote(0, 0, true); },
   songKey: () => engine.analysis ? engine.analysis.key : { tonic: 0, minor: false },
   gesture: g => { wake(); if (g === 'next' || g === 'prev') set('scene', cycle(SCENES, state.scene, g === 'next' ? 1 : -1)); }
 });
@@ -75,7 +75,7 @@ function applyTheremin() {
   if (wantCam && !tracker) {
     // A failed tracker is kept (not dropped) so the preview and the remote can say what went wrong;
     // turning the theremin off and on again tries once more.
-    const tr = tracker = new HandTracker((hands, t) => theremin.input(hands, t), { onStatus: (st, err) => { if (err) console.warn('Hand tracker:', err); sync(); } });
+    const tr = tracker = new HandTracker((hands, t) => { if (performance.now() - mirrorAt > 1000) theremin.input(hands, t); }, { onStatus: (st, err) => { if (err) console.warn('Hand tracker:', err); sync(); } });
     unlock(); tr.start().catch(() => {});
   } else if (!wantCam && tracker) { tracker.stop(); tracker = null; }
   if (!state.theremin) theremin.reset();
@@ -90,6 +90,24 @@ function handStatus() {
   };
 }
 
+/* ---------- "Both": this screen's theremin also plays on another screen ---------- */
+// The menu's "Both" asks this page to send the notes its theremin plays (pitch and volume, never
+// video) to the other screen, whose flames and speaker then follow. 30 a second, inside the relay's limit.
+let mirror = null, mirrorCode = '', mirrorAt = 0, lastNoteAt = 0;
+function mirrorTo(c) {
+  if (mirror && mirrorCode === c) return;
+  mirrorStop(); mirrorCode = c;
+  mirror = Link(c, 'remote', () => {}, st => { if (st === 'nohost') { mirrorStop(); sync(); } });
+  sync();
+}
+function mirrorStop() { if (mirror) { mirror.send({ t: 'thereminOut', fade: true }); mirror.close(); } mirror = null; mirrorCode = ''; sync(); }
+function mirrorNote(f, v, fade) {
+  if (!mirror) return;
+  const t = performance.now();
+  if (!fade && t - lastNoteAt < 33) return;
+  lastNoteAt = t; mirror.send(fade ? { t: 'thereminOut', fade: true } : { t: 'thereminOut', f: Math.round(f * 100) / 100, v: Math.round(v * 1000) / 1000 });
+}
+
 /* ---------- phone remote ---------- */
 function newCode() { const c = String(100000 + Math.floor(Math.random() * 900000)); try { localStorage.setItem('rubens-code', c); } catch (e) {} return c; }
 let code = ''; try { code = localStorage.getItem('rubens-code') || ''; } catch (e) {}
@@ -97,7 +115,7 @@ if (!/^\d{6}$/.test(code)) code = newCode();
 let local = 0;      // remotes in the same browser (BroadcastChannel), handy for testing
 function showCode() { codeEl.textContent = code.slice(0, 3) + ' ' + code.slice(3); codeEl.classList.toggle('on', remotes + local === 0); if (typeof verEl !== 'undefined') showVersion(); }
 let syncTimer = 0;
-function sync() { clearTimeout(syncTimer); syncTimer = setTimeout(() => { if (link) link.send({ t: 'state', s: state, now: engine.nowPlaying(), tier: stage.tierId, fps: tracker ? Math.round(tracker.fps) : 0, hand: handStatus(), app: appInfo() }); }, 60); }
+function sync() { clearTimeout(syncTimer); syncTimer = setTimeout(() => { if (link) link.send({ t: 'state', s: state, now: engine.nowPlaying(), tier: stage.tierId, fps: tracker ? Math.round(tracker.fps) : 0, hand: handStatus(), app: appInfo(), mirror: mirrorCode }); }, 60); }
 
 /* ---------- installed app: version and updates (src/pwa/) ---------- */
 // Nobody sits at the TV, so the remote shows this page's version and can start its update.
@@ -116,6 +134,8 @@ async function onRemote(msg) {
   if (msg.t === 'bye') { local = 0; showCode(); return; }
   if (msg.t === 'hands') { phoneAt = performance.now(); if (state.theremin && state.camera === 'phone') theremin.input(msg.hands); return; }
   if (msg.t === 'progress' || msg.t === 'relayError') return;
+  // notes from another screen's theremin ("Both" in its menu)
+  if (msg.t === 'thereminOut') { mirrorAt = performance.now(); wake(); if (!engine.theremin) return; if (msg.fade) engine.theremin.fadeOut(); else engine.theremin.set(msg.f, msg.v); return; }
   wake(); unlock();
   // While sound is locked, a Play or Pause from the phone means "play": flipping it off again would
   // leave the tube silent once someone does press a key on the TV.
@@ -129,6 +149,8 @@ async function onRemote(msg) {
     else if (msg.op === 'remove') engine.removeTrack(msg.id);
     else if (msg.op === 'playTrack') { const i = engine.tracks.findIndex(t => t.id === msg.id); if (i >= 0) { state.source = 'files'; engine.setSource('files'); engine.index = i; engine._stopFiles(false); engine.pauseAt = 0; set('playing', true); if (engine.running) engine._startTrack(i, 0); } }
     else if (msg.op === 'recommended') recommended(state.scene);
+    else if (msg.op === 'mirrorTo' && /^\d{6}$/.test(msg.code || '') && msg.code !== code) mirrorTo(msg.code);
+    else if (msg.op === 'mirrorStop') mirrorStop();
     else if (msg.op === 'updateApp') app.apply();
     else if (msg.op === 'checkApp') app.check(true);
   } else if (msg.t === 'file' && msg.data) {
@@ -211,7 +233,7 @@ addEventListener('drop', async e => {
   const had = engine.tracks.length; await engine.addFiles(files);
   if (engine.tracks.length > had) { engine.index = had; set('source', 'files'); engine._stopFiles(false); engine.pauseAt = 0; set('playing', true); if (engine.running) engine._startTrack(had, 0); }
 });
-addEventListener('pagehide', () => { if (link) link.close(); });
+addEventListener('pagehide', () => { mirrorStop(); if (link) link.close(); });
 
 /* ---------- the loop ---------- */
 function wake() { lastActive = performance.now(); }

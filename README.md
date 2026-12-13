@@ -82,6 +82,13 @@ screen's menu). Switching takes one tap either way, and this screen's flames kee
 controls another one. The last three other screens are remembered; a code no screen answers to is
 dropped with a note saying so.
 
+**Both.** Once another screen is remembered, **Both: this + 123 456** controls the two at once: every
+change in the menu goes to both, and the theremin played on this screen also plays on the other one
+(this screen sends the notes it plays, pitch and volume only, about 30 a second through the relay;
+the other screen's own camera stands aside while they arrive). It keeps going with the menu closed;
+**This screen** or another choice ends it. The other screen needs one tap of its own before it can
+make sound.
+
 A remote opened on its own (the Rubens Remote app, or `remote.html`) has **Show the flames on this
 device ›**, which turns that device into the flame screen.
 

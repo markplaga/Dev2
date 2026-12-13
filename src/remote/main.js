@@ -27,7 +27,11 @@ const h = (tag, attrs = {}, ...kids) => {
 // While the link is down, setting changes wait here (the newest value of each wins) and go out the
 // moment it reconnects, so nothing tapped during a dropout is lost.
 const pending = new Map();
+// "Both": a second link to the other screen; settings and commands go to both screens.
+let link2 = null, bothWith = '', both2 = 'connecting';
+const BOTH_SKIP = ['updateApp', 'checkApp', 'mirrorTo', 'mirrorStop'];
 const send = m => {
+  if (link2 && (m.t === 'set' || (m.t === 'cmd' && !BOTH_SKIP.includes(m.op)))) link2.send(m);
   if (!link) return;
   if (m.t === 'set' && !link.connected) pending.set(m.k, m);
   link.send(m);      // also reaches a TV page in this same browser at once
@@ -59,7 +63,9 @@ function connect(c) {
 function onMessage(m) {
   if (m.t === 'state') {
     const first = !S, key = JSON.stringify([m.s, m.now, m.tier, m.app]), same = key === lastKey; lastKey = key;
-    S = Object.assign({}, DEFAULTS, m.s); now = m.now || {}; info = { tier: m.tier, fps: m.fps, hand: m.hand, app: m.app }; hostGone = false;
+    S = Object.assign({}, DEFAULTS, m.s); now = m.now || {}; info = { tier: m.tier, fps: m.fps, hand: m.hand, app: m.app, mirror: m.mirror };
+    // the menu reopened while this screen is still playing on another one: show "Both" again
+    if (EMBEDDED && code === HOME && m.mirror && !link2) controlBoth(m.mirror, true); hostGone = false;
     // the TV sends the theremin's status every second: then only that line changes, so an open menu stays open
     if (same && !first) { const el = document.getElementById('hand-status'); if (el) el.replaceWith(handStatusEl()); return; }
     if (first || !dragging) render();
@@ -212,8 +218,31 @@ function displaySection() {
 }
 // In the menu: control another screen running the app, by the code in its own menu. This screen's
 // flames keep going; the menu switches back with one tap.
-function controlThere(c) { send({ t: 'bye' }); awayMsg = ''; remember(c); connect(c); }
-function controlHere() { if (code !== HOME) { send({ t: 'bye' }); connect(HOME); } }
+function controlThere(c) { stopBoth(); send({ t: 'bye' }); awayMsg = ''; remember(c); connect(c); }
+function controlHere() {
+  // also ends a "Both" this menu has not picked up yet (the screen reports it in its state)
+  if (!link2 && code === HOME && info.mirror) send({ t: 'cmd', op: 'mirrorStop' });
+  stopBoth(); if (code !== HOME) { send({ t: 'bye' }); connect(HOME); } else render();
+}
+// Both: this screen stays the one the menu shows; the other gets the same settings and commands,
+// and this screen's theremin notes (see mirrorTo in src/tv/main.js).
+function controlBoth(c, resume) {
+  if (code !== HOME) { send({ t: 'bye' }); connect(HOME); }
+  if (!resume) stopBoth(); bothWith = c; both2 = 'connecting'; awayMsg = ''; remember(c);
+  link2 = Link(c, 'remote', m => { if (m.t === 'state' && both2 !== 'up') { both2 = 'up'; render(); } }, st => {
+    if (st === 'nohost' && both2 !== 'up') { const gone = bothWith; stopBoth(); forget(gone); awayMsg = `No screen is showing ${fmt(gone)} right now. Is the app open there? Check the code at the top of its menu.`; render(); }
+    else if (st === 'relay') link2.send({ t: 'hello' });
+  });
+  link2.send({ t: 'hello' });
+  if (!resume) send({ t: 'cmd', op: 'mirrorTo', code: c });
+  render();
+}
+function stopBoth() {
+  if (!link2) return;
+  send({ t: 'cmd', op: 'mirrorStop' });
+  try { link2.send({ t: 'bye' }); link2.close(); } catch (e) {}
+  link2 = null; bothWith = '';
+}
 // Other screens this menu has controlled, newest first, so switching back to one is a single tap.
 const OTHERS_KEY = 'rubens-other-screens';
 let adding = false;
@@ -226,10 +255,15 @@ function switcher() {
   const list = others(); if (!HERE() && !list.includes(code)) list.unshift(code);
   const out = [h('div', { class: 'field', style: 'margin:0 0 8px' }, h('b', {}, 'Controlling'), h('em', {}, 'This screen’s code: ' + fmt(HOME))),
     h('div', { class: 'seg' },
-      h('button', { class: HERE() ? 'on' : '', 'aria-pressed': HERE(), onclick: () => { adding = false; controlHere(); } }, 'This screen'),
+      h('button', { class: HERE() && !link2 ? 'on' : '', 'aria-pressed': HERE() && !link2, onclick: () => { adding = false; controlHere(); } }, 'This screen'),
       ...list.map(c => h('button', { class: code === c ? 'on' : '', 'aria-pressed': code === c, onclick: () => { adding = false; if (code !== c) controlThere(c); } }, 'Screen ' + fmt(c))),
+      // Both: this screen plus the other screen used most recently
+      list.length ? h('button', { class: link2 ? 'on' : '', 'aria-pressed': !!link2, onclick: () => { adding = false; if (!link2) controlBoth(list[0]); } }, 'Both: this + ' + fmt(link2 ? bothWith : list[0])) : null,
       h('button', { class: adding ? 'on' : '', onclick: () => { adding = !adding; awayMsg = ''; render(); } }, '+ Another screen'))];
   if (awayMsg) out.push(h('p', { class: 'note', style: 'color:#ff9b7a' }, awayMsg));
+  if (link2) out.push(h('p', { class: 'note' }, both2 === 'up'
+    ? `Every change goes to both screens, and the theremin played here also plays on ${fmt(bothWith)}. That screen needs one tap of its own before it can make sound.`
+    : `Reaching ${fmt(bothWith)} through the relay…`));
   if (adding) out.push(
     h('p', { class: 'note' }, 'Enter the code shown at the top of the other screen’s menu (or in its corner):'),
     h('form', { class: 'row', style: 'margin-top:8px', onsubmit: e => { e.preventDefault(); const v = e.target.elements.other.value.replace(/\D/g, ''); if (v.length !== 6) return; if (v === HOME) { awayMsg = 'That is this screen’s own code.'; render(); return; } adding = false; controlThere(v); } },
@@ -267,16 +301,16 @@ const TABS = [['play', 'Playing', playSection], ['scene', 'Scene', sceneSection]
 function renderStatus() {
   const el = document.querySelector('.status'); if (!el) return;
   const up = S && !hostGone && (relay === 'relay' || HERE());     // the menu talks to its own page directly, never through the relay
-  el.className = 'status' + (up ? ' on' : '') + (HERE() ? ' hide' : '');
+  el.className = 'status' + (up ? ' on' : '') + (HERE() && !link2 ? ' hide' : '');
   const c = `${code.slice(0, 3)} ${code.slice(3)}`;
-  el.lastChild.textContent = !S ? (EMBEDDED ? `Looking for screen ${c}…` : 'Looking for the TV…') : hostGone ? 'The TV went away. Waiting for it…' : up ? (EMBEDDED ? `Controlling another screen · ${c}` : `Connected · ${c}`) : 'Reconnecting… changes will be sent when it’s back';
+  el.lastChild.textContent = !S ? (EMBEDDED ? `Looking for screen ${c}…` : 'Looking for the TV…') : hostGone ? 'The TV went away. Waiting for it…' : up ? (link2 ? `Controlling both screens · this + ${fmt(bothWith)}` : EMBEDDED ? `Controlling another screen · ${c}` : `Connected · ${c}`) : 'Reconnecting… changes will be sent when it’s back';
 }
 function render() {
   if (!code) return pairing();
   const y = scrollY;
-  const body = S ? TABS.find(t => t[0] === tab)[2]() : EMBEDDED ? [h('p', {}, 'Reaching the other screen through the relay. It can take a few seconds to wake up.')] : [h('p', {}, 'The free relay can take a few seconds to wake up.'), h('button', { style: 'margin-top:20px', onclick: () => { if (link) link.close(); link = null; pairing(); } }, 'Enter a different code')];
-  app.replaceChildren(switchBtn(), h('h1', {}, EMBEDDED ? 'Menu' : 'Rubens Tube'), h('div', { class: 'status' + (HERE() ? ' hide' : '') }, h('i'), h('span', {}, '')),
-    EMBEDDED ? switcher() : null, ...body.flat());
+  const body = S ? TABS.find(t => t[0] === tab)[2]() : EMBEDDED ? [h('p', {}, HERE() ? 'Opening the menu…' : 'Reaching the other screen through the relay. It can take a few seconds to wake up.')] : [h('p', {}, 'The free relay can take a few seconds to wake up.'), h('button', { style: 'margin-top:20px', onclick: () => { if (link) link.close(); link = null; pairing(); } }, 'Enter a different code')];
+  app.replaceChildren(switchBtn(), h('h1', {}, EMBEDDED ? 'Menu' : 'Rubens Tube'), h('div', { class: 'status' + (HERE() && !link2 ? ' hide' : '') }, h('i'), h('span', {}, '')),
+    EMBEDDED && (S || !HERE()) ? switcher() : null, ...body.flat());     // shown once the screen has said what it is doing
   renderStatus();
   let nav = document.querySelector('nav'); if (!nav) { nav = h('nav', { 'aria-label': 'Sections' }); document.body.append(nav); }
   nav.replaceChildren(...TABS.map(([id, name]) => h('button', { class: id === tab ? 'on' : '', 'aria-current': id === tab ? 'page' : null, onclick: () => { tab = id; render(); scrollTo(0, 0); } }, name)));
@@ -314,5 +348,7 @@ function animate(t) {
   for (const c of document.querySelectorAll('.tile canvas')) drawTile(c.getContext('2d'), c.dataset.kind, c.dataset.id, t / 1000, S);
 }
 requestAnimationFrame(animate);
-addEventListener('pagehide', () => { if (link) { send({ t: 'bye' }); link.close(); } });
+// Closing the menu keeps "Both" going on the screen (its theremin keeps playing on the other one);
+// only choosing "This screen" or another screen ends it.
+addEventListener('pagehide', () => { if (link2) { try { link2.close(); } catch (e) {} link2 = null; } if (link) { send({ t: 'bye' }); link.close(); } });
 if (code) connect(code); else pairing();
