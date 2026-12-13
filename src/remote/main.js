@@ -30,6 +30,8 @@ const pending = new Map();
 // "Both": a second link to the other screen; settings and commands go to both screens.
 let link2 = null, bothWith = '', both2 = 'connecting';
 const BOTH_SKIP = ['updateApp', 'checkApp', 'mirrorTo', 'mirrorStop'];
+// copied to the other screen when Both starts: its look, its tube, and how the theremin plays
+const BOTH_COPY = ['scene', 'layout', 'color', 'tubeLength', 'physics', 'gas', 'voice', 'rangeLow', 'rangeOctaves', 'snap', 'room'];
 const send = m => {
   if (link2 && (m.t === 'set' || (m.t === 'cmd' && !BOTH_SKIP.includes(m.op)))) link2.send(m);
   if (!link) return;
@@ -229,7 +231,13 @@ function controlHere() {
 function controlBoth(c, resume) {
   if (code !== HOME) { send({ t: 'bye' }); connect(HOME); }
   if (!resume) stopBoth(); bothWith = c; both2 = 'connecting'; awayMsg = ''; remember(c);
-  link2 = Link(c, 'remote', m => { if (m.t === 'state' && both2 !== 'up') { both2 = 'up'; render(); } }, st => {
+  link2 = Link(c, 'remote', m => {
+    if (m.t !== 'state' || both2 === 'up') return;
+    both2 = 'up';
+    // make the other screen look and tune like this one, so the same notes make the same flames
+    if (!resume && S) for (const k of BOTH_COPY) if (k in S && JSON.stringify(S[k]) !== JSON.stringify((m.s || {})[k])) link2.send({ t: 'set', k, v: S[k] });
+    render();
+  }, st => {
     if (st === 'nohost' && both2 !== 'up') { const gone = bothWith; stopBoth(); forget(gone); awayMsg = `No screen is showing ${fmt(gone)} right now. Is the app open there? Check the code at the top of its menu.`; render(); }
     else if (st === 'relay') link2.send({ t: 'hello' });
   });
@@ -262,7 +270,7 @@ function switcher() {
       h('button', { class: adding ? 'on' : '', onclick: () => { adding = !adding; awayMsg = ''; render(); } }, '+ Another screen'))];
   if (awayMsg) out.push(h('p', { class: 'note', style: 'color:#ff9b7a' }, awayMsg));
   if (link2) out.push(h('p', { class: 'note' }, both2 === 'up'
-    ? `Every change goes to both screens, and the theremin played here also plays on ${fmt(bothWith)}. That screen needs one tap of its own before it can make sound.`
+    ? `${fmt(bothWith)} now looks and tunes like this screen. Every change goes to both, and the theremin played here also plays there. That screen needs one tap of its own before it can make sound.`
     : `Reaching ${fmt(bothWith)} through the relay…`));
   if (adding) out.push(
     h('p', { class: 'note' }, 'Enter the code shown at the top of the other screen’s menu (or in its corner):'),

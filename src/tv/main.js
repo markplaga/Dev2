@@ -105,7 +105,7 @@ function mirrorNote(f, v, fade) {
   if (!mirror) return;
   const t = performance.now();
   if (!fade && t - lastNoteAt < 33) return;
-  lastNoteAt = t; mirror.send(fade ? { t: 'thereminOut', fade: true } : { t: 'thereminOut', f: Math.round(f * 100) / 100, v: Math.round(v * 1000) / 1000 });
+  lastNoteAt = t; mirror.send(fade ? { t: 'thereminOut', fade: true } : { t: 'thereminOut', f: Math.round(f * 100) / 100, v: Math.round(v * 1000) / 1000, tube: theremin.opt.snap === 'tube' });
 }
 
 /* ---------- phone remote ---------- */
@@ -135,7 +135,14 @@ async function onRemote(msg) {
   if (msg.t === 'hands') { phoneAt = performance.now(); if (state.theremin && state.camera === 'phone') theremin.input(msg.hands); return; }
   if (msg.t === 'progress' || msg.t === 'relayError') return;
   // notes from another screen's theremin ("Both" in its menu)
-  if (msg.t === 'thereminOut') { mirrorAt = performance.now(); wake(); if (!engine.theremin) return; if (msg.fade) engine.theremin.fadeOut(); else engine.theremin.set(msg.f, msg.v); return; }
+  if (msg.t === 'thereminOut') {
+    mirrorAt = performance.now(); wake(); if (!engine.theremin) return;
+    if (msg.fade) { engine.theremin.fadeOut(); return; }
+    // A note locked to the other screen's tube is locked again to this tube's own resonances, so this
+    // screen's flames dance too even if its tube is set up differently (or Expressive mode retuned it).
+    const f1 = theremin.opt.tubeF1, f = msg.tube && f1 > 0 ? Math.max(1, Math.round(msg.f / f1)) * f1 : msg.f;
+    engine.theremin.set(f, msg.v); return;
+  }
   wake(); unlock();
   // While sound is locked, a Play or Pause from the phone means "play": flipping it off again would
   // leave the tube silent once someone does press a key on the TV.
