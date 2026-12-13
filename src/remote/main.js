@@ -79,7 +79,7 @@ function pairing(msg) {
 // becomes the TV (in the installed app it stays in the same app window).
 function switchBtn() {
   return EMBEDDED
-    ? h('button', { class: 'switch', onclick: () => parent.postMessage({ t: 'closeRemote' }, location.origin) }, '‹ Back to the flames')
+    ? h('button', { class: 'switch', onclick: () => parent.postMessage({ t: 'closeRemote' }, location.origin) }, '✕ Close menu')
     : h('a', { class: 'switch', href: 'index.html', onclick: () => { if (link) { send({ t: 'bye' }); link.close(); link = null; } } }, 'Show the flames on this device ›');
 }
 addEventListener('keydown', e => { if (EMBEDDED && e.key === 'Escape') parent.postMessage({ t: 'closeRemote' }, location.origin); });
@@ -122,7 +122,7 @@ function handStatusEl() {
   else if (t.playing) text = `Playing ${t.freq} Hz at ${t.vol}% volume.`;
   else text = `${t.hands} hand${t.hands > 1 ? 's' : ''} seen. Bring in your right hand for pitch.`;
   if (t && t.status === 'tracking' && t.cam === 'front camera' && S.camera === 'webcam') text = 'Using the front camera. ' + text;
-  if (t && S.theremin && !t.audio) { text += ' Sound is blocked: tap the screen of the phone you are casting from, or press a key on the TV computer.'; bad = true; }
+  if (t && S.theremin && !t.audio) { text += EMBEDDED ? ' Sound is off: tap ▶ on the Playing tab, or tap the flames.' : ' Sound is blocked: tap the screen of the phone you are casting from, or press a key on the TV computer.'; bad = true; }
   return h('p', { id: 'hand-status', class: 'note', style: 'margin-top:10px;' + (bad ? 'color:#ff9b7a' : '') }, text);
 }
 
@@ -137,7 +137,8 @@ function playSection() {
     h('button', { class: 'play', 'aria-label': S.playing && now.running !== false ? 'Pause' : 'Play', onclick: () => set('playing', now.running === false ? true : !S.playing) }, S.playing && now.running !== false ? '❙❙' : '▶'),
     h('button', { 'aria-label': 'Next', disabled: src !== 'files', onclick: () => send({ t: 'cmd', op: 'next' }) }, '›'),
     h('span', { class: 'grow' }), toggle('Shuffle', S.shuffle, v => set('shuffle', v))));
-  if (now.running === false) out.push(h('p', { class: 'note' }, 'Sound is off on the TV. Browsers only start sound after a tap on the device that runs the tube page: tap the screen of the phone you are casting from (or press a key on a computer). This remote cannot start it. Tap ▶ here, then tap that screen once.'));
+  if (now.running === false && EMBEDDED) out.push(h('p', { class: 'note' }, 'Tap ▶ to start the sound.'));
+  else if (now.running === false) out.push(h('p', { class: 'note' }, 'Sound is off on the TV. Browsers only start sound after a tap on the device that runs the tube page: tap the screen of the phone you are casting from (or press a key on a computer). This remote cannot start it. Tap ▶ here, then tap that screen once.'));
   out.push(range('Volume', 'volume', 0, 1, 0.01, v => Math.round(v * 100) + '%'));
   out.push(h('h2', {}, 'Source'), seg(SOURCES, src, v => set('source', v)));
   if (src === 'tone') {
@@ -177,8 +178,10 @@ function thereminSection() {
     handStatusEl(),
     h('div', { class: 'row', style: 'margin-top:12px' }, toggle(S.handPreview ? 'Hand preview on TV: on' : 'Hand preview on TV: off', S.handPreview, v => set('handPreview', v))),
     h('p', { class: 'note' }, 'Shows what the camera sees, which hand plays pitch and which plays volume, and what is going wrong. H on the TV keyboard does the same.'),
-    select('Camera', [{ id: 'webcam', name: 'Front camera of the TV device (the phone you cast from, or the computer)' }, { id: 'phone', name: 'Front camera of this phone, on a stand' }], S.camera, v => { set('camera', v); if (v !== 'phone') stopCamera(); })];
-  if (S.camera === 'phone') out.push(h('button', { style: 'margin-top:10px', class: tracker ? 'on' : '', onclick: () => tracker ? stopCamera() : startCamera() }, tracker ? `Tracking hands with this phone's ${tracker.cameraLabel || 'front camera'}. Tap to stop.` : 'Start hand tracking on this phone'),
+    select('Camera', EMBEDDED
+      ? [{ id: 'webcam', name: 'Front camera of this device' }, { id: 'phone', name: 'Front camera of a second phone, on a stand (open the remote on it)' }]
+      : [{ id: 'webcam', name: 'Front camera of the TV device (the phone you cast from, or the computer)' }, { id: 'phone', name: 'Front camera of this phone, on a stand' }], S.camera, v => { set('camera', v); if (v !== 'phone') stopCamera(); })];
+  if (S.camera === 'phone' && !EMBEDDED) out.push(h('button', { style: 'margin-top:10px', class: tracker ? 'on' : '', onclick: () => tracker ? stopCamera() : startCamera() }, tracker ? `Tracking hands with this phone's ${tracker.cameraLabel || 'front camera'}. Tap to stop.` : 'Start hand tracking on this phone'),
     h('p', { class: 'note' }, 'Only hand positions are sent, never video. The trip through the relay adds some delay.'));
   out.push(select('Voice', VOICES, S.voice, v => set('voice', v)), select('Lowest note', low, S.rangeLow, v => set('rangeLow', +v)), select('Range', oct, S.rangeOctaves, v => set('rangeOctaves', +v)),
     select('Scale snap', SNAPS, S.snap, v => set('snap', v)),
@@ -200,7 +203,15 @@ function displaySection() {
     select('Gallery mode', mins, S.galleryMinutes, v => set('galleryMinutes', +v)),
     h('div', { class: 'row', style: 'margin-top:18px' }, toggle('Idle dimming', S.idleDim, v => set('idleDim', v)), toggle('Camera motion', S.cameraMotion, v => set('cameraMotion', v))),
     ...appSection(),
-    h('h2', {}, 'This remote'), h('button', { onclick: () => { try { localStorage.removeItem(KEY); } catch (e) {} if (link) { send({ t: 'bye' }); link.close(); link = null; } S = null; code = ''; pairing(); } }, 'Pair with a different TV')];
+    ...(EMBEDDED ? phoneRemoteSection() : [h('h2', {}, 'This remote'), h('button', { onclick: () => { try { localStorage.removeItem(KEY); } catch (e) {} if (link) { send({ t: 'bye' }); link.close(); link = null; } S = null; code = ''; pairing(); } }, 'Pair with a different TV')])];
+}
+// In the menu: how to add a phone as a remote for this screen.
+function phoneRemoteSection() {
+  const url = new URL('remote.html', location.href).href.replace(/^https?:\/\//, '');
+  return [h('h2', {}, 'Use a phone as the remote'),
+    h('p', { class: 'note' }, 'On the phone, open this address, then enter the code (or install it there as the Rubens Remote app):'),
+    h('p', { style: 'margin-top:10px;font:500 15px/1.4 ui-monospace,monospace;color:var(--text);overflow-wrap:anywhere' }, url),
+    h('p', { style: 'margin-top:6px;font:400 30px/1.2 ui-sans-serif,system-ui,sans-serif;letter-spacing:0.25em;color:var(--fire2)' }, code.slice(0, 3) + ' ' + code.slice(3))];
 }
 /* ---------- installed app: versions and updates (src/pwa/) ---------- */
 // The panel over the flames shares the TV page's app, which already checks for updates.
@@ -209,13 +220,13 @@ function appSection() {
   const tv = info.app, out = [h('h2', {}, 'App version')];
   // The TV page: nobody sits at the TV, so its update is started from here.
   if (tv) {
-    out.push(h('p', { class: 'note' }, `TV: Rubens Tube v${tv.version}` + (tv.ready ? ` · v${tv.ready} is ready` : '') + (tv.status && !tv.ready ? ` · ${tv.status}` : '')));
-    if (tv.ready) out.push(h('p', { class: 'note' }, 'Updating reloads the TV page. Afterwards, tap the screen of the phone you cast from once so sound can start again.'));
+    out.push(h('p', { class: 'note' }, `${EMBEDDED ? 'This app' : 'TV'}: Rubens Tube v${tv.version}` + (tv.ready ? ` · v${tv.ready} is ready` : '') + (tv.status && !tv.ready ? ` · ${tv.status}` : '')));
+    if (tv.ready && !EMBEDDED) out.push(h('p', { class: 'note' }, 'Updating reloads the TV page. Afterwards, tap the screen of the phone you cast from once so sound can start again.'));
     if (tv.supported) out.push(h('div', { class: 'row', style: 'margin-top:10px' },
-      tv.ready ? h('button', { class: 'on', onclick: () => send({ t: 'cmd', op: 'updateApp' }) }, 'Update the TV') : h('button', { onclick: () => send({ t: 'cmd', op: 'checkApp' }) }, 'Check the TV for updates')));
+      tv.ready ? h('button', { class: 'on', onclick: () => send({ t: 'cmd', op: 'updateApp' }) }, EMBEDDED ? 'Update now' : 'Update the TV') : h('button', { onclick: () => send({ t: 'cmd', op: 'checkApp' }) }, EMBEDDED ? 'Check for updates' : 'Check the TV for updates')));
   }
-  out.push(h('p', { class: 'note', style: 'margin-top:14px' }, `This remote: Rubens Remote v${pwaApp.version}` + (pwaApp.status ? ` · ${pwaApp.status}` : '')));
-  if (pwaApp.supported) out.push(h('div', { class: 'row', style: 'margin-top:10px' },
+  if (!EMBEDDED) out.push(h('p', { class: 'note', style: 'margin-top:14px' }, `This remote: Rubens Remote v${pwaApp.version}` + (pwaApp.status ? ` · ${pwaApp.status}` : '')));
+  if (pwaApp.supported && !EMBEDDED) out.push(h('div', { class: 'row', style: 'margin-top:10px' },
     pwaApp.ready ? h('button', { class: 'on', onclick: () => pwaApp.apply() }, 'Update this remote') : h('button', { onclick: () => pwaApp.check(true) }, 'Check for updates')));
   return out;
 }
@@ -224,14 +235,14 @@ const TABS = [['play', 'Playing', playSection], ['scene', 'Scene', sceneSection]
 function renderStatus() {
   const el = document.querySelector('.status'); if (!el) return;
   const up = S && !hostGone && (relay === 'relay' || EMBEDDED);     // the panel talks to its page directly, never through the relay
-  el.className = 'status' + (up ? ' on' : '');
+  el.className = 'status' + (up ? ' on' : '') + (EMBEDDED ? ' hide' : '');
   el.lastChild.textContent = !S ? 'Looking for the TV…' : hostGone ? 'The TV went away. Waiting for it…' : up ? (EMBEDDED ? 'Connected · this screen' : `Connected · ${code.slice(0, 3)} ${code.slice(3)}`) : 'Reconnecting… changes will be sent when it’s back';
 }
 function render() {
   if (!code) return pairing();
   const y = scrollY;
   const body = S ? TABS.find(t => t[0] === tab)[2]() : [h('p', {}, 'The free relay can take a few seconds to wake up.'), h('button', { style: 'margin-top:20px', onclick: () => { if (link) link.close(); link = null; pairing(); } }, 'Enter a different code')];
-  app.replaceChildren(switchBtn(), h('h1', {}, 'Rubens Tube'), h('div', { class: 'status' }, h('i'), h('span', {}, '')), ...body.flat());
+  app.replaceChildren(switchBtn(), h('h1', {}, EMBEDDED ? 'Menu' : 'Rubens Tube'), h('div', { class: 'status' + (EMBEDDED ? ' hide' : '') }, h('i'), h('span', {}, '')), ...body.flat());
   renderStatus();
   let nav = document.querySelector('nav'); if (!nav) { nav = h('nav', { 'aria-label': 'Sections' }); document.body.append(nav); }
   nav.replaceChildren(...TABS.map(([id, name]) => h('button', { class: id === tab ? 'on' : '', 'aria-current': id === tab ? 'page' : null, onclick: () => { tab = id; render(); scrollTo(0, 0); } }, name)));

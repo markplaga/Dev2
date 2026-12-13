@@ -71,9 +71,10 @@ checks), `tools/pwa-plugin.js` (stamps the release into both pages, `sw.js` and 
 ### One app for both
 
 The flame screen is seldom touched, so it shows no controls. Touch it (or move the mouse) and a
-**☰ Remote** button appears for 5 seconds (or press **R**). It opens the remote as a panel over the
-flames, inside the same app: the flames and the music keep going, and the panel talks to the page
-directly, without the relay. **‹ Back to the flames** (or Esc) closes it.
+**☰ Menu** button appears for 5 seconds (or press **M**). The menu has every option the phone remote
+has: play, sources, scenes, theremin, physics and display. It opens over the flames, so the flames and
+the music keep going, and tapping ▶ in it starts the sound. **✕ Close menu** (or Esc) closes it. Its
+Display tab shows the address and code for adding a phone as the remote.
 
 A remote opened on its own (the Rubens Remote app, or `remote.html`) has **Show the flames on this
 device ›**, which turns that device into the flame screen.
@@ -83,7 +84,7 @@ device ›**, which turns that device into the flame screen.
 | Where | What |
 | --- | --- |
 | Phone remote | Now playing, Scene, Theremin, Physics, Display |
-| Keyboard | Space play/pause · ←/→ scene · ↑/↓ gas flow · L layout · C flame color · T theremin · H hand preview · F full screen · Q quality tier · R remote panel · U update the app |
+| Keyboard | Space play/pause · ←/→ scene · ↑/↓ gas flow · L layout · C flame color · T theremin · H hand preview · F full screen · Q quality tier · M menu · U update the app |
 | Hands (theremin on) | Both hands raised for 1 s: start · open-palm swipe: previous/next scene · two fists for 1 s: stop |
 | Drag and drop | Drop MP3, AAC, FLAC or WAV files on the TV page to queue them |
 

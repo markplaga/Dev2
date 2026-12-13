@@ -159,7 +159,7 @@ addEventListener('keydown', e => {
   else if (k === 'h') set('handPreview', !state.handPreview);
   else if (k === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
   else if (k === 'q') set('tier', cycle(TIERS, state.tier));
-  else if (k === 'r') panel ? closeRemote() : openRemote();
+  else if (k === 'm' || k === 'r') panel ? closeRemote() : openRemote();
   else if (k === 'escape' && panel) closeRemote();
   else if (k === 'u') app.ready ? app.apply() : app.check(true);
 });
@@ -188,7 +188,7 @@ function offerRemote() { if (panel) return; remoteBtn.classList.add('on'); clear
 function openRemote() {
   remoteBtn.classList.remove('on');
   if (panel) return;
-  panel = document.createElement('iframe'); panel.id = 'remotePanel'; panel.title = 'Remote';
+  panel = document.createElement('iframe'); panel.id = 'remotePanel'; panel.title = 'Menu';
   panel.src = 'remote.html?embedded=1&code=' + code;
   document.body.append(panel); document.body.classList.add('panel');
   requestAnimationFrame(() => requestAnimationFrame(() => panel && panel.classList.add('on')));
